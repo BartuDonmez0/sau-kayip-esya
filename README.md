@@ -27,10 +27,12 @@ Sakarya Üniversitesi içi kayıp eşya uygulaması. React Native (Expo): iOS, A
 - Demo için ücretsiz alıcı: https://webhook.site adresinden bir URL alıp `.env` içine `WEBHOOK_URLS=...` yaz, `docker compose up -d`.
 
 ## Çalıştırma (Docker)
+Tek komut (`.env`'yi rastgele parolalarla üretir, başlatır, telefon adreslerini yazar):
 ```sh
-cp .env.example .env            # POSTGRES_PASSWORD, JWT_SECRET doldur; isteğe bağlı DEEPSEEK_API_KEY
-docker compose up -d --build --wait
+./scripts/kurulum.sh                                             # macOS / Linux
+powershell -ExecutionPolicy Bypass -File scripts\kurulum.ps1     # Windows
 ```
+Ayrıntı ve sorun giderme: [docs/kurulum.md](docs/kurulum.md). Claude Code ile geliştirme notları: [CLAUDE.md](CLAUDE.md).
 | Servis | Adres |
 |---|---|
 | Web uygulaması (React Native Web + nginx) | `http://<bilgisayar-ip>:18300` |

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Image, Text, TextInput, View } from 'react-native';
 
 import {
-  Button, Chips, Eyebrow, Field, Redacted, s, ScanLine, Screen, Sealed, Step,
+  Button, Chips, Eyebrow, Field, Heading, Redacted, s, ScanLine, Screen, Sealed, Step,
 } from '@/components/ui';
 import { api, Kind, UploadResult } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, fonts, isoDaysAgo, LOCATIONS } from '@/lib/constants';
@@ -127,9 +127,9 @@ export default function ItemForm({ kind }: { kind: Kind }) {
     <Screen top>
       <View style={{ gap: 8 }}>
         <Eyebrow color={copy.color}>{copy.eyebrow}</Eyebrow>
-        <Text style={[s.title, { fontSize: 36, lineHeight: 38 }]}>
+        <Heading size={34}>
           {copy.headline[0]} <Text style={{ fontFamily: fonts.italic, color: copy.color }}>{copy.headline[1]}</Text>
-        </Text>
+        </Heading>
       </View>
 
       <Step n="01" title="Fotoğraf">

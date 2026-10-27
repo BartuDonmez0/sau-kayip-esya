@@ -4,7 +4,7 @@ import { Linking, Text, TextInput, View } from 'react-native';
 
 import AuthImage from '@/components/AuthImage';
 import Chat from '@/components/Chat';
-import { Button, Eyebrow, Facts, Notice, Redacted, s, Screen, ScoreStamp, Sealed, Tag } from '@/components/ui';
+import { Button, Eyebrow, Facts, Heading, Notice, Redacted, s, ScoreStamp, Screen, Sealed, Tag } from '@/components/ui';
 import { api, Match } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, fonts, formatDate, STATUS_LABELS, ticketNo } from '@/lib/constants';
 import { notify } from '@/lib/notify';
@@ -42,10 +42,10 @@ export default function MatchDetail() {
     <Screen>
       <View style={{ gap: 6 }}>
         <Eyebrow>Eşleşme {ticketNo(m.id)} · {STATUS_LABELS[m.status]}</Eyebrow>
-        <Text style={s.title}>
+        <Heading>
           {owner ? 'Bu senin ' : 'Sahibi bu '}
           <Text style={{ fontFamily: fonts.italic, color: otherAccent }}>{owner ? 'eşyan' : 'kişi'}</Text> olabilir.
-        </Text>
+        </Heading>
       </View>
 
       {/* Karşı tarafın etiketi, ip ve damga */}

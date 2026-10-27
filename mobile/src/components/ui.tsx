@@ -7,20 +7,37 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SealIcon } from '@/components/icons';
 import { colors, fonts, space, TOUCH } from '@/lib/constants';
+import { CONTENT_MAX, useLayout } from '@/lib/responsive';
 
 /**
- * Tüm ekranların kabı. `top`: üstte başlık çubuğu olmayan ekranlar (sekmeler, giriş) çentik/durum
- * çubuğu kadar aşağıdan başlar.
+ * Tüm ekranların kabı.
+ * - `top`: üstte başlık çubuğu olmayan ekranlar (sekmeler, giriş) çentik/durum çubuğu kadar aşağıdan başlar.
+ * - `center`: içerik kısaysa dikeyde ortalanır (giriş, kayıt).
+ * Kenar boşluğu ekran genişliğine göre; geniş ekranda (tablet, tarayıcı) içerik CONTENT_MAX ile sınırlanıp ortalanır.
  */
-export function Screen({ children, refresh, top }: { children: ReactNode; refresh?: React.ReactElement<any>; top?: boolean }) {
+export function Screen({ children, refresh, top, center }: {
+  children: ReactNode; refresh?: React.ReactElement<any>; top?: boolean; center?: boolean;
+}) {
   const insets = useSafeAreaInsets();
+  const { gutter } = useLayout();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.paper }}
-      contentContainerStyle={[s.screen, { paddingTop: (top ? insets.top : 0) + space.xl }]}
+      contentContainerStyle={[
+        s.screen,
+        { paddingTop: (top ? insets.top : 0) + space.xl, paddingHorizontal: gutter, paddingBottom: insets.bottom + space.xxl * 2 },
+        center && { flexGrow: 1, justifyContent: 'center' },
+      ]}
       keyboardShouldPersistTaps="handled" refreshControl={refresh}>
-      {children}
+      <View style={{ width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', gap: space.xl }}>{children}</View>
     </ScrollView>
   );
+}
+
+/** Ekrana göre ölçeklenen serif başlık. */
+export function Heading({ children, size = 28 }: { children: ReactNode; size?: number }) {
+  const { fs } = useLayout();
+  const f = fs(size);
+  return <Text style={{ fontFamily: fonts.display, fontSize: f, lineHeight: Math.round(f * 1.08), color: colors.ink }}>{children}</Text>;
 }
 
 /** Küçük harf aralıklı etiket: "01 — FOTOĞRAF" */
@@ -200,7 +217,7 @@ export function Facts({ rows }: { rows: [string, string | null | undefined][] })
 }
 
 export const s = StyleSheet.create({
-  screen: { paddingHorizontal: space.xl, paddingBottom: space.xxl * 2, gap: space.xl },
+  screen: {},
   eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
   button: { minHeight: TOUCH + 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonShadow: { position: 'absolute', top: 3, left: 3, right: -3, bottom: -3 },

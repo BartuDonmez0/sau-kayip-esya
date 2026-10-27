@@ -12,7 +12,10 @@ show() {
   echo "  API      : http://$2:$API_PORT/docs   ($(check "http://$2:$API_PORT/health"))"
 }
 
-LAN_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')
+# macOS: ipconfig; Linux: varsayılan rotanın kaynak adresi
+LAN_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null \
+  || ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' \
+  || hostname -I 2>/dev/null | awk '{print $1}')
 TS_IP=$(tailscale ip -4 2>/dev/null || /Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4 2>/dev/null)
 
 show "Aynı Wi-Fi / yerel ağ:" "$LAN_IP"

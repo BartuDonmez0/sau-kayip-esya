@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 
 import AuthImage from '@/components/AuthImage';
-import { Button, Eyebrow, Facts, Notice, s, Screen, ScoreStamp, Sealed, Tag } from '@/components/ui';
+import { Button, Eyebrow, Facts, Heading, Notice, s, ScoreStamp, Screen, Sealed, Tag } from '@/components/ui';
 import { api, Item, Match } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, fonts, formatDate, STATUS_LABELS, ticketNo } from '@/lib/constants';
 import { confirmAction, notify } from '@/lib/notify';
@@ -59,7 +59,7 @@ export default function ItemDetail() {
           <Eyebrow color={accent}>{isLost ? 'Kayıp' : 'Bulunan'} · {ticketNo(item.id)}</Eyebrow>
           <Eyebrow>{STATUS_LABELS[item.status]}</Eyebrow>
         </View>
-        <Text style={[s.title, { marginTop: 4 }]}>{item.title}</Text>
+        <Heading>{item.title}</Heading>
         {item.has_photo ? (
           <AuthImage uri={api.photoUrl(item.id)} style={{ width: '100%', height: 200, marginVertical: 8, borderWidth: 1, borderColor: colors.ink }} />
         ) : null}

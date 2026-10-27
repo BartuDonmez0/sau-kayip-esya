@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
 
 import ItemTag from '@/components/ItemTag';
-import { Chips, Eyebrow, Notice, s, Screen } from '@/components/ui';
+import { Chips, Eyebrow, Heading, Notice, s, Screen } from '@/components/ui';
 import { api, Item } from '@/lib/api';
 import { colors, space } from '@/lib/constants';
 
@@ -41,7 +41,7 @@ export default function MyItems() {
     <Screen top refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
       <View style={{ gap: space.sm }}>
         <Eyebrow>{items.length} ilan</Eyebrow>
-        <Text style={s.title}>İlanlarım</Text>
+        <Heading>İlanlarım</Heading>
       </View>
       <Chips value={filter} onChange={setFilter} options={FILTERS} color={colors.ink} />
       {error ? <Notice tone="warn">{error}</Notice> : null}

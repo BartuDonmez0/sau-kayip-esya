@@ -4,7 +4,7 @@ import { Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { HandIcon, LensIcon } from '@/components/icons';
 import ItemTag from '@/components/ItemTag';
-import { Eyebrow, Notice, s, Screen } from '@/components/ui';
+import { Eyebrow, Heading, Notice, s, Screen } from '@/components/ui';
 import { api, Item } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors, fonts, space, todayStamp } from '@/lib/constants';
@@ -41,9 +41,9 @@ export default function Home() {
           <Eyebrow>{todayStamp()}</Eyebrow>
           <Pressable onPress={signOut} hitSlop={12}><Eyebrow color={colors.ink}>Çıkış</Eyebrow></Pressable>
         </View>
-        <Text style={s.title}>
+        <Heading>
           Merhaba <Text style={{ fontFamily: fonts.italic }}>{user?.full_name.split(' ')[0]}</Text>.
-        </Text>
+        </Heading>
       </View>
 
       <TornTicket />
