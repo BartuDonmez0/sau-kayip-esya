@@ -31,8 +31,13 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     return TokenOut(token=create_token(user.id), user=user_out(user))
 
 
+TEST_DOMAIN = "ogr.sakarya.edu.tr"
+
+
 def authenticate(db: Session, email: str, password: str) -> User:
     email = email.lower().strip()
+    if "@" not in email:  # test hesapları kimlikle girer: test01 -> test01@ogr.sakarya.edu.tr
+        email = f"{email}@{TEST_DOMAIN}"
     login_limiter.check(email)
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(password, user.password_hash):

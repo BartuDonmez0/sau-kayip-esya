@@ -29,6 +29,7 @@ Tekrar çalıştırmak güvenlidir; var olan `.env`'ye ve veriye dokunmaz.
 - Bilgisayar ve telefon **aynı Wi-Fi**'da olsun.
 - Betiğin yazdığı `Uygulama : http://<ip>:18300` adresini telefonun tarayıcısında aç. Uygulama telefon ekranına göre tam ekran açılır.
 - Demo hesapları (şifre `Demo12345`): `ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan).
+- Test hesapları: `test01`, `test02`, `test03` (kimlik = şifre; `seed.py` `TEST_ITEMS`: 2 güçlü, 1 kanıtsız eşleşme, 3 eşleşmeyen ilan). Girişte `@` yoksa `@ogr.sakarya.edu.tr` eklenir.
 
 Açılmıyorsa:
 | Belirti | Çözüm |

@@ -53,6 +53,14 @@ Uygulama ve API tüm ağ arayüzlerinde dinler (`BIND_IP=0.0.0.0`); DB yalnız b
 **Demo hesapları** boş veritabanında otomatik oluşur (`SEED_DEMO`). Şifre `Demo12345`:
 `ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan), `mehmet@ogr.sakarya.edu.tr`.
 
+**Test hesapları** `test01`, `test02`, `test03`: girişte e-posta yerine kimlik yazılır, şifre kimlikle aynı. Örnek olaylar:
+| Olay | Kaybeden | Bulan | Skor |
+|---|---|---|---|
+| Lacivert sırt çantası (gizli bilgi tutuyor) | test01 | test02 | %99 |
+| Beyaz kulaklık (kanıt yok) | test01 | test02 | %85 |
+| Öğrenci kartı (isim + doğum tarihi) | test02 | test03 | %99 |
+| Mor şemsiye, gri sweatshirt (kayıp), gümüş saat (bulunan) | test01 / test03 | test03 | eşleşme yok |
+
 Testler: `docker compose exec api python -m pytest -q tests`
 
 ## Telefonda (Expo Go)

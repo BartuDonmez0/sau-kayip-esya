@@ -15,7 +15,7 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    email: EmailStr
+    email: str = Field(min_length=2, max_length=254)  # e-posta ya da test kimliği (test01)
     password: str
 
 

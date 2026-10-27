@@ -47,7 +47,7 @@ export default function Login() {
         </View>
 
         <View style={{ gap: compact ? space.lg : space.xl }}>
-          <Field label="Üniversite e-postası" value={email} onChangeText={setEmail} autoCapitalize="none"
+          <Field label="E-posta" value={email} onChangeText={setEmail} autoCapitalize="none"
             autoCorrect={false} keyboardType="email-address" autoComplete="email" textContentType="username"
             placeholder="ad.soyad@ogr.sakarya.edu.tr" returnKeyType="next" />
           <Field label="Şifre" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password"

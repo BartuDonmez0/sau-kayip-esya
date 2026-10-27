@@ -4,6 +4,9 @@ SEED_DEMO=true ise API açılışta boş veritabanına otomatik ekler. Elle:
     docker compose exec api python -m app.seed
 
 Tekrar çalıştırmak güvenli: veri zaten varsa bir şey eklemez.
+
+Test hesapları test01, test02, test03: kimlik = şifre (girişte yalnız "test01" yazılır).
+Şifre kayıt kuralından (≥8) kısa olduğu için doğrudan veritabanına eklenir.
 """
 from datetime import date, timedelta
 
@@ -12,6 +15,7 @@ from sqlalchemy import select
 
 from .db import SessionLocal
 from .models import User
+from .security import hash_password
 
 API = "http://localhost:8000"
 PASSWORD = "Demo12345"
@@ -55,6 +59,79 @@ LOST = {
 }
 
 
+TEST_USERS = ["test01", "test02", "test03"]
+TEST_DOMAIN = "ogr.sakarya.edu.tr"
+
+# (sahip, tür, ilan). Beklenen: A ≥%90 (gizli bilgi tutuyor), B kanıtsız orta skor (≤%85),
+# C ≥%90; şemsiye, sweatshirt ve saat hiçbir şeyle eşleşmez.
+TEST_ITEMS = [
+    # A: test01 kaybetti, test02 buldu, gizli bilgi tutuyor
+    ("test01", "lost", dict(category="canta", title="Lacivert sırt çantam", color="lacivert",
+        location_name="Mühendislik Fakültesi", event_date=d(1),
+        description="Lacivert sırt çantası, ön cebinde fermuar bozuk. İçinde defter ve hesap makinesi var.",
+        secret_details="Defterin kapağında Test Bir, öğrenci no 2210012345")),
+    ("test02", "found", dict(category="canta", title="Lacivert sırt çantası", color="lacivert",
+        location_name="Mühendislik Fakültesi", event_date=d(1),
+        description="Lacivert sırt çantası, amfide sıranın altında kalmış. İçinde defter var.",
+        secret_details="Defterde TEST BİR 2210012345 yazıyor")),
+    # B: kanıt yok, benzer eşya
+    ("test01", "lost", dict(category="elektronik", title="Beyaz kablosuz kulaklık", color="beyaz",
+        location_name="Kütüphane", event_date=d(2),
+        description="Beyaz kablosuz kulaklık, şarj kutusunun kapağı çizik.")),
+    ("test02", "found", dict(category="elektronik", title="Beyaz kulaklık kutusu", color="beyaz",
+        location_name="Kütüphane", event_date=d(1),
+        description="Beyaz kablosuz kulaklık şarj kutusu, masada unutulmuş.")),
+    # C: test02 kaybetti, test03 buldu, isim ve doğum tarihi tutuyor
+    ("test02", "lost", dict(category="kimlik_kart", title="Öğrenci kartımı kaybettim", color="beyaz",
+        location_name="Yemekhane", event_date=d(0),
+        description="Öğrenci kimlik kartı, şeffaf kartlıkta.",
+        secret_details="Test İki, doğum tarihi 05.06.2003")),
+    ("test03", "found", dict(category="kimlik_kart", title="Öğrenci kartı bulundu", color="beyaz",
+        location_name="Yemekhane", event_date=d(0),
+        description="Şeffaf kartlık içinde öğrenci kartı, tepsi bölümünde bulundu.",
+        secret_details="Kartta TEST İKİ, 05.06.2003 yazıyor")),
+    # Eşleşmeyenler
+    ("test01", "lost", dict(category="diger", title="Mor şemsiye", color="mor",
+        location_name="Fen-Edebiyat Fakültesi", event_date=d(3),
+        description="Katlanır mor şemsiye, sapı tahta.")),
+    ("test03", "lost", dict(category="kiyafet", title="Gri kapüşonlu sweatshirt", color="gri",
+        location_name="Spor Salonu", event_date=d(2),
+        description="Gri kapüşonlu sweatshirt, M beden, kolunda leke var.")),
+    ("test03", "found", dict(category="taki_saat", title="Gümüş kol saati", color="gumus",
+        location_name="Rektörlük", event_date=d(4),
+        description="Gümüş metal kordonlu kol saati, kadranı siyah.")),
+]
+
+
+def ensure_test_users(db) -> bool:
+    """Eksik test hesaplarını ekler. Yeni eklendiyse True."""
+    added = False
+    for n, uid in enumerate(TEST_USERS, 1):
+        email = f"{uid}@{TEST_DOMAIN}"
+        if not db.scalar(select(User).where(User.email == email)):
+            db.add(User(email=email, password_hash=hash_password(uid), full_name=f"Test {n:02d}"))
+            added = True
+    db.commit()
+    return added
+
+
+def seed_test(c) -> bool:
+    """Test hesaplarını ve örnek olayları ekler; test01'in ilanı varsa atlar."""
+    with SessionLocal() as db:
+        ensure_test_users(db)
+    tokens = {}
+    for uid in TEST_USERS:
+        r = c.post("/auth/login", json={"email": uid, "password": uid})
+        r.raise_for_status()
+        tokens[uid] = r.json()["token"]
+    if c.get("/items/mine", headers={"Authorization": f"Bearer {tokens['test01']}"}).json():
+        return False
+    for uid, kind, body in TEST_ITEMS:
+        c.post("/items", json={"kind": kind, **body},
+               headers={"Authorization": f"Bearer {tokens[uid]}"}).raise_for_status()
+    return True
+
+
 def login(c, key: str) -> str:
     email, name, phone = USERS[key]
     r = c.post("/auth/register", json={"email": email, "password": PASSWORD, "full_name": name, "phone": phone})
@@ -84,17 +161,24 @@ def seed_if_empty(app) -> None:
     from fastapi.testclient import TestClient
 
     with SessionLocal() as db:
-        if db.scalar(select(User).where(User.email == USERS["bulan"][0])):
-            return
-    seed(TestClient(app))
+        demo = not db.scalar(select(User).where(User.email == USERS["bulan"][0]))
+        test = not db.scalar(select(User).where(User.email == f"test01@{TEST_DOMAIN}"))
+    c = TestClient(app)
+    if demo:
+        seed(c)
+    if test:
+        seed_test(c)
 
 
 def main() -> None:
     with httpx.Client(base_url=API, timeout=60) as c:
         added = seed(c)
+        test_added = seed_test(c)
     print("Demo verisi eklendi." if added else "Demo verisi zaten var, atlandı.", "Şifre:", PASSWORD)
     for email, name, _ in USERS.values():
         print(f"  {email}  ({name})")
+    print("Test verisi eklendi." if test_added else "Test verisi zaten var, atlandı.",
+          "Giriş: kimlik = şifre ->", ", ".join(TEST_USERS))
 
 
 if __name__ == "__main__":
