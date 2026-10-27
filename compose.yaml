@@ -28,8 +28,8 @@ services:
     volumes:
       - uploads:/data/uploads
     ports:
-      # Telefon (Expo Go) aynı Wi-Fi'dan erişsin diye tüm arayüzlerde
-      - "${API_PORT:-18380}:8000"
+      # BIND_IP: 0.0.0.0 = tüm ağ arayüzleri (Wi-Fi + Tailscale); tek bir IP'ye kısıtlamak için onu yaz.
+      - "${BIND_IP:-0.0.0.0}:${API_PORT:-18380}:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -37,8 +37,8 @@ services:
   web:
     build: ./mobile
     ports:
-      # Tarayıcıdan: http://<bilgisayar-ip>:18300
-      - "${WEB_PORT:-18300}:80"
+      # Tarayıcıdan: http://<bilgisayar-ip>:18300  (adresler: ./scripts/adresler.sh)
+      - "${BIND_IP:-0.0.0.0}:${WEB_PORT:-18300}:80"
     depends_on:
       - api
 

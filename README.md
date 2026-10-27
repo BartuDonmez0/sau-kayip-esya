@@ -39,6 +39,15 @@ docker compose up -d --build --wait
 
 Portlar `.env` içinde `WEB_PORT`, `API_PORT`, `DB_PORT` ile değiştirilebilir.
 
+### Başka bilgisayardan erişim
+Uygulama ve API tüm ağ arayüzlerinde dinler (`BIND_IP=0.0.0.0`); DB yalnız bu bilgisayarda kalır. Erişim adresleri:
+```sh
+./scripts/adresler.sh
+```
+- Aynı Wi-Fi: `http://<yerel-ip>:18300`
+- Farklı ağ: Tailscale'e aynı tailnet'te bağlı cihazlar `http://<tailscale-ip>:18300` ile girer.
+- Yerel IP DHCP ile değişebilir; demo boyunca sabit kalsın diye modemde bu bilgisayara IP rezervasyonu yap.
+
 **Demo hesapları** boş veritabanında otomatik oluşur (`SEED_DEMO`). Şifre `Demo12345`:
 `ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan), `mehmet@ogr.sakarya.edu.tr`.
 
