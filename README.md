@@ -3,26 +3,28 @@
 Sakarya Üniversitesi içi kayıp eşya uygulaması. React Native (Expo): iOS, Android ve web. Backend FastAPI + PostgreSQL (pgvector).
 
 ## Nasıl çalışır
-- **Kaybettim / Buldum**: Herkese açık ilan listesi yok. İlan veren yalnız kendi ilanlarını ve sistemin önerdiği eşleşmeleri görür.
+- **Kaybettim / Buldum**: Herkese açık ilan listesi yok. İlan veren yalnız kendi ilanlarını ve sistemin kurduğu eşleşmeleri görür.
+- **Arkada otomatik eşleşme**: Skor %70 ve üstüyse sistem iki ilanı kendisi eşleştirir ve iki tarafa anonim sohbet açar. **Kullanıcı hiçbir yerde skor görmez**; skorlar yalnız yönetici panelinde.
 - **Fotoğraftan otomatik doldurma**: Bulan kişi fotoğraf çeker. Tesseract OCR (yerel) yazıları okur, renk Pillow ile bulunur, DeepSeek okunan yazıdan kategori/başlık/marka ve kişisel bilgileri yapılandırır. Kartlardaki isim, doğum tarihi, öğrenci no **gizli tutulur**, yalnız eşleştirmede kullanılır. Fotoğrafın EXIF/GPS verisi silinir.
 - **Anlamsal benzerlik**: Açıklamalar çok dilli MiniLM modeliyle (yerel, fastembed) vektöre çevrilir, pgvector'da saklanır.
 - **Eşleştirme** (`backend/app/matching.py`): pgvector ile en yakın adaylar + gizli tanımlayıcısı örtüşenler bulunur, sonra puanlanır:
   | Bileşen | Ağırlık |
   |---|---|
-  | Anlamsal benzerlik (embedding) | 0.35 |
-  | Kişisel bilgi (isim/tarih/no) | 0.30 |
-  | Kategori | 0.15 |
-  | Renk | 0.10 |
+  | Anlamsal benzerlik (embedding) | 0.25 |
+  | Kişisel bilgi (isim/tarih/no) | 0.25 |
+  | Gizli ayrıntı (yalnız sahibin/bulanın bildiği işaretler) | 0.20 |
+  | Kategori | 0.12 |
+  | Renk | 0.08 |
   | Konum | 0.05 |
   | Tarih (bulunma ≥ kaybolma) | 0.05 |
 
-  İsim + doğum tarihi eşleşirse skor en az %90 olur. Kişisel kanıt yoksa en fazla %85: "siyah anahtar" benzerliği sahiplik kanıtı sayılmaz.
-- **Hırsızlık önleme**: Kayıp sahibi eşleşmede bulunan eşyanın yalnız kategori, renk, yer ve tarihini görür. "Bu benim" derken kanıt mesajı yazar. Bulan kişi bu mesajı ve sahibin gizli bilgilerini elindeki eşyayla karşılaştırıp onaylar. Fotoğraf ve iletişim bilgisi ancak onaydan sonra açılır. Günlük ilan/sahiplenme sınırı ve giriş deneme sınırı var. Kayıt yalnız `@sakarya.edu.tr` / `@ogr.sakarya.edu.tr`.
+  İsim + doğum tarihi eşleşirse skor en az %90 olur. Gizli ayrıntılar güçlü örtüşürse en fazla %95. Hiçbir kanıt yoksa en fazla %85: "siyah anahtar" benzerliği sahiplik kanıtı sayılmaz. Ayrıntı: [docs/eslestirme.md](docs/eslestirme.md).
+- **Hırsızlık önleme**: Kayıp sahibi eşleşmede bulunan eşyanın yalnız kategori, renk, yer ve tarihini görür. Bulan kişi sohbette sahibin gizli bilgisini görür, soru sorar ve elindeki eşyayla karşılaştırıp teslimi onaylar. Fotoğraf ve iletişim bilgisi ancak onaydan sonra açılır. Günlük ilan/sahiplenme sınırı ve giriş deneme sınırı var. Kayıt yalnız `@sakarya.edu.tr` / `@ogr.sakarya.edu.tr`.
 - **DeepSeek anahtarı olmadan da çalışır**: OCR, renk, embedding yereldir; anahtar yoksa kategori anahtar kelimelerle tahmin edilir.
 
 ## Mesajlaşma ve webhook
-- Sahiplenme talebinden sonra bulan kişi ile sahibi eşleşme ekranından yazışır. Onaya kadar birbirlerini yalnız rolüyle ("Bulan kişi" / "Eşya sahibi") görür; ad ve iletişim onaydan sonra açılır.
-- Olaylar `WEBHOOK_URLS` adreslerine POST edilir: `match.created`, `match.claimed`, `match.approved`, `match.rejected`, `match.returned`, `message.created`.
+- Eşleşme kurulunca iki tarafa WhatsApp tarzı canlı sohbet açılır (WebSocket, okundu bilgisi, hazır cevaplar). Onaya kadar birbirlerini yalnız rolüyle ("Bulan kişi" / "Eşya sahibi") görürler; ad ve iletişim teslim onayından sonra açılır.
+- Olaylar `WEBHOOK_URLS` adreslerine POST edilir: `match.created`, `chat.rejected`, `match.approved`, `match.returned`, `message.created`.
 - Gövde imzalıdır: `X-Kayip-Signature: sha256=HMAC(WEBHOOK_SECRET, gövde)`. Gövdede gizli bilgi, iletişim ve mesaj metni yoktur.
 - Demo için ücretsiz alıcı: https://webhook.site adresinden bir URL alıp `.env` içine `WEBHOOK_URLS=...` yaz, `docker compose up -d`.
 
@@ -53,13 +55,16 @@ Uygulama ve API tüm ağ arayüzlerinde dinler (`BIND_IP=0.0.0.0`); DB yalnız b
 **Demo hesapları** boş veritabanında otomatik oluşur (`SEED_DEMO`). Şifre `Demo12345`:
 `ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan), `mehmet@ogr.sakarya.edu.tr`.
 
-**Test hesapları** `test01`, `test02`, `test03`: girişte e-posta yerine kimlik yazılır, şifre kimlikle aynı. Örnek olaylar:
-| Olay | Kaybeden | Bulan | Skor |
-|---|---|---|---|
-| Lacivert sırt çantası (gizli bilgi tutuyor) | test01 | test02 | %99 |
-| Beyaz kulaklık (kanıt yok) | test01 | test02 | %85 |
-| Öğrenci kartı (isim + doğum tarihi) | test02 | test03 | %99 |
-| Mor şemsiye, gri sweatshirt (kayıp), gümüş saat (bulunan) | test01 / test03 | test03 | eşleşme yok |
+**Test hesapları** `test01`, `test02`, `test03`: girişte e-posta yerine kimlik yazılır, şifre kimlikle aynı. Örnek olaylar (skor yalnız yönetici panelinde görünür):
+| Olay | Kaybeden | Bulan | Skor | Sonuç |
+|---|---|---|---|---|
+| Lacivert sırt çantası (isim + numara) | test01 | test02 | %99 | sohbet açık |
+| Beyaz kulaklık (kanıt yok) | test01 | test02 | %85 | sohbet açık |
+| Öğrenci kartı (isim + doğum tarihi) | test02 | test03 | %99 | sohbet açık |
+| Gri termos (gizli ayrıntı: kedi çıkartması) | test03 | test01 | %99 | sohbet açık |
+| Mor şemsiye, gri sweatshirt (kayıp), gümüş saat (bulunan) | test01 / test03 | test03 | — | eşleşme yok |
+
+**Yönetici** `admin` / `admin` (`ADMIN_PASSWORD` ile değiştir): girişte doğrudan yönetim paneli açılır. Panel (sayılar, son sohbetler), Eşleşmeler (skor halkası, bileşenler, adaylar dahil, sohbet dökümü), Kullanıcılar (ilanları ve gizli bilgileri). Yönetici ilan veremez.
 
 Testler: `docker compose exec api python -m pytest -q tests`
 

@@ -32,18 +32,58 @@ export const HomeIcon = ({ size = 24, color }: P) => (
   </Svg>
 );
 
+export const SealIcon = ({ size = 16, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Rect x={5} y={10} width={14} height={11} rx={2} {...stroke(color)} />
+    <Path d="M8 10V7a4 4 0 0 1 8 0v3" {...stroke(color)} />
+  </Svg>
+);
+
 export const ChatIcon = ({ size = 24, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
-    <Path d="M4 5h16v11H9l-5 4V5Z" {...stroke(color)} />
+    <Path d="M4 5h16v11H10l-5 4v-4H4Z" {...stroke(color)} />
     <Line x1={8} y1={9.5} x2={16} y2={9.5} {...stroke(color)} />
     <Line x1={8} y1={12.5} x2={13} y2={12.5} {...stroke(color)} />
   </Svg>
 );
 
-export const SealIcon = ({ size = 16, color }: P) => (
+/** Yönetici paneli: üç çubuklu grafik. */
+export const ChartIcon = ({ size = 24, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
-    <Rect x={5} y={10} width={14} height={11} rx={2} {...stroke(color)} />
-    <Path d="M8 10V7a4 4 0 0 1 8 0v3" {...stroke(color)} />
+    <Line x1={4} y1={20} x2={20} y2={20} {...stroke(color)} />
+    <Rect x={6} y={11} width={3} height={9} {...stroke(color)} />
+    <Rect x={11} y={6} width={3} height={14} {...stroke(color)} />
+    <Rect x={16} y={14} width={3} height={6} {...stroke(color)} />
+  </Svg>
+);
+
+/** Kullanıcılar: iki baş. */
+export const UsersIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Rect x={6} y={4} width={7} height={7} rx={3.5} {...stroke(color)} />
+    <Path d="M3 20c0-3.5 2.7-6 6.5-6s6.5 2.5 6.5 6" {...stroke(color)} />
+    <Path d="M15.5 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c1.9.8 3 2.6 3 5.5" {...stroke(color)} />
+  </Svg>
+);
+
+/** Ayarlar: kesik dış halka + iç halkalar. */
+export const GearIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Circle cx={12} cy={12} r={8.6} {...stroke(color)} strokeWidth={3} strokeDasharray="3.4 3.4" strokeLinecap="butt" />
+    <Circle cx={12} cy={12} r={6.4} {...stroke(color)} strokeWidth={1.6} />
+    <Circle cx={12} cy={12} r={2.4} {...stroke(color)} strokeWidth={1.6} />
+  </Svg>
+);
+
+export const BackIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M15 5l-7 7 7 7" {...stroke(color)} />
+  </Svg>
+);
+
+export const ChevronIcon = ({ size = 16, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M9 5l7 7-7 7" {...stroke(color)} strokeWidth={2} />
   </Svg>
 );
 

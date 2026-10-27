@@ -29,7 +29,8 @@ Tekrar çalıştırmak güvenlidir; var olan `.env`'ye ve veriye dokunmaz.
 - Bilgisayar ve telefon **aynı Wi-Fi**'da olsun.
 - Betiğin yazdığı `Uygulama : http://<ip>:18300` adresini telefonun tarayıcısında aç. Uygulama telefon ekranına göre tam ekran açılır.
 - Demo hesapları (şifre `Demo12345`): `ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan).
-- Test hesapları: `test01`, `test02`, `test03` (kimlik = şifre; `seed.py` `TEST_ITEMS`: 2 güçlü, 1 kanıtsız eşleşme, 3 eşleşmeyen ilan). Girişte `@` yoksa `@ogr.sakarya.edu.tr` eklenir.
+- Test hesapları: `test01`, `test02`, `test03` (kimlik = şifre; `seed.py` `TEST_ITEMS`: 3 kanıtlı, 1 kanıtsız eşleşme, 3 eşleşmeyen ilan). Girişte `@` yoksa `@ogr.sakarya.edu.tr` eklenir.
+- Yönetici: `admin` / `admin` (`ADMIN_PASSWORD`). Ağa açık kurulumda değiştir.
 
 Açılmıyorsa:
 | Belirti | Çözüm |
@@ -63,6 +64,8 @@ Arayüzde hızlı çalışmak için Docker'daki web yerine `cd mobile && npx exp
 | Değişken | Ne |
 |---|---|
 | `DEEPSEEK_API_KEY` | Fotoğraftaki yazıyı yapılandırma (kategori, başlık, isim/tarih). Boşsa yerel OCR + kurallar. |
+| `ADMIN_PASSWORD` | Yönetici şifresi (varsayılan `admin`) |
+| `AUTO_MATCH_SCORE` | Otomatik eşleşme eşiği (varsayılan `0.70`) |
 | `WEBHOOK_URLS` | Olay bildirimi adresleri (ör. https://webhook.site'dan bir URL) |
 | `ALLOWED_EMAIL_DOMAINS` | Kayıt olabilecek e-posta alanları; boşsa herkes |
 | `BIND_IP` | `0.0.0.0` = tüm ağ arayüzleri; tek bir IP'ye kısıtlamak için onu yaz |

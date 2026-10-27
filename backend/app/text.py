@@ -52,6 +52,24 @@ def extract_identifiers(*texts: str) -> set[str]:
     return out
 
 
+# Gizli ayrıntıda anlam taşımayan dolgu kelimeleri (renkler ve eşya adları burada sayılır: "mavi termos").
+SECRET_FILLER = {
+    "ve", "ile", "bir", "bu", "su", "o", "da", "de", "ki", "mi", "icin", "icinde", "icine", "ustunde", "uzerinde",
+    "altinda", "yaninda", "var", "yok", "olan", "gibi", "cok", "biraz", "tane", "yazi", "yaziyor", "yazili",
+    "yazan", "bulunuyor", "duruyor", "vardi", "benim", "bende", "onun", "sey", "seyler", "kucuk", "buyuk",
+    "eski", "yeni", "hem", "ama", "veya", "en", "the", "and", "with",
+}
+
+
+def secret_tokens(text: str) -> set[str]:
+    """Gizli ayrıntıyı karşılaştırılabilir kelimelere böler (isim, renk, işaret, sayı)."""
+    t = normalize(text or "")
+    words = {w for w in re.findall(r"[a-z0-9]{2,}", t) if w not in SECRET_FILLER}
+    # Tek harfli işaretler ("M harfi") anlamlı: harf + 'harf' kelimesini birleştir.
+    words |= {f"harf{m}" for m in re.findall(r"\b([a-z])\b\W*harf", t)}
+    return words
+
+
 def identifiers_from_analysis(analysis: dict) -> set[str]:
     return extract_identifiers(
         analysis.get("visible_text", ""),

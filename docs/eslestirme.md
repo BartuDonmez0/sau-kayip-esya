@@ -24,20 +24,28 @@ Karşı türde, açık, başka kullanıcıya ait, son 90 gündeki ilanlardan:
 ## 4. Skor
 | Bileşen | Ağırlık | Hesap |
 |---|---|---|
-| Anlamsal | 0.35 | MiniLM kosinüsü, 0.35→0 ile 0.85→1 arası doğrusal |
-| Kişisel bilgi | 0.30 | Her isim eşleşmesi +0.35 (benzerlik ≥0.85, yazım hatasına dayanıklı), her tarih/numara +0.5; en çok 1 |
-| Kategori | 0.15 | Aynı 1; ilişkili (cüzdan↔kart, telefon↔elektronik, çanta↔kitap) 0.5 |
-| Renk | 0.10 | Aynı 1; aynı aile (mavi/lacivert, gri/gümüş...) 0.5 |
+| Anlamsal | 0.25 | MiniLM kosinüsü, 0.35→0 ile 0.85→1 arası doğrusal |
+| Kişisel bilgi | 0.25 | Her isim/kelime eşleşmesi +0.35 (benzerlik ≥0.85, yazım hatasına dayanıklı), her tarih/numara +0.5; en çok 1 |
+| Gizli ayrıntı | 0.20 | Bir tarafın gizli bilgisindeki kelimelerin karşı tarafın gizli bilgisi + açıklamasında geçme oranı (Türkçe ek toleranslı: "kılıfın" ~ "kılıf"); 3 ayrıntı tam puan. İki taraf da yazdıysa ortalama. Kimse yazmadıysa hesaba katılmaz (`secret_score`) |
+| Kategori | 0.12 | Aynı 1; ilişkili (cüzdan↔kart, telefon↔elektronik, çanta↔kitap) 0.5 |
+| Renk | 0.08 | Aynı 1; aynı aile (mavi/lacivert, gri/gümüş...) 0.5 |
 | Konum | 0.05 | Koordinat varsa 150 m'de 1, 2 km'de 0; yalnız yer adı varsa aynı 1, farklı 0.2 |
 | Tarih | 0.05 | Bulunma, kaybolmadan 1 günden fazla önceyse 0; 0-3 gün sonra 1; 30 günde 0'a iner |
 
 - Bilgisi olmayan bileşen (ör. konum girilmemiş) hesaba katılmaz, ağırlığı diğerlerine dağılır.
-- Kişisel bilgi ≥0.85 ise skor **en az 0.90**; değilse **en fazla 0.85**. Üst sınır 0.99.
-- Kayıt eşiği: `MATCH_MIN_SCORE=0.50`.
-- Ekrandaki gerekçeler (`reasons`) bileşenlerden üretilir.
+- Kişisel bilgi ≥0.85 ise skor **en az 0.90**.
+- Değilse ve gizli ayrıntı ≥0.6 ise skor **en fazla 0.95** (ayırt edici ayrıntı kanıttır ama isim/tarih kadar kesin değil).
+- İkisi de yoksa **en fazla 0.85**. Üst sınır 0.99.
+- Kayıt eşiği: `MATCH_MIN_SCORE=0.50`. Otomatik eşleşme: `AUTO_MATCH_SCORE=0.70`.
+
+## 5. Otomatik eşleşme
+- Skor ≥ `AUTO_MATCH_SCORE` → eşleşme `chatting` olarak kurulur: iki tarafa anonim sohbet açılır, canlı bildirim + `match.created` webhook'u gider. Kimse "istek" göndermez.
+- 0.50–0.70 arası → `suggested` (aday). Kullanıcı görmez; yönetici panelinde "Aday" filtresinde.
+- **Kullanıcı skor görmez.** Skor, bileşenler ve gerekçeler (`breakdown`) yalnız `/admin/matches`.
+- Eşik değişirse açılışta (`db.init_db`) eşiği geçen adaylar sohbete döner.
 
 ## Ayar
-Ağırlıklar ve sınırlar `matching.py` başında sabit. Değiştirirsen `tests/test_matching.py`'yi güncelle ve demo verisiyle (`seed.py`) cüzdanın ≥%90, anahtarın ≤%85 kaldığını kontrol et.
+Ağırlıklar ve sınırlar `matching.py` başında sabit. Değiştirirsen `tests/test_matching.py`'yi güncelle ve test verisiyle (`seed.py` `TEST_ITEMS`, yönetici panelinden) çanta/kart/termosun ≥%90, kulaklığın ≤%85, şemsiye/sweatshirt/saatin eşleşmesiz kaldığını kontrol et.
 
 ## Bilinen sınırlar
 - Tesseract el yazısı ve eğik/parlak kartlarda zayıf.

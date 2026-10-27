@@ -15,7 +15,7 @@ from ..db import SessionLocal, get_db
 from ..matching import run_matching
 from ..models import Item, Match, Upload, User
 from ..schemas import ItemIn, ItemOut, Suggestion, UploadOut
-from ..security import current_user
+from ..security import current_member, current_user
 from ..text import extract_identifiers, identifiers_from_analysis
 
 router = APIRouter(tags=["items"])
@@ -28,7 +28,7 @@ CATEGORY_LABELS = {
 
 
 @router.post("/uploads", response_model=UploadOut)
-def upload_photo(file: UploadFile = File(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
+def upload_photo(file: UploadFile = File(...), user: User = Depends(current_member), db: Session = Depends(get_db)):
     raw = file.file.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if len(raw) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(413, f"Fotoğraf en fazla {settings.max_upload_mb} MB olabilir")
@@ -71,7 +71,7 @@ def _match_in_background(item_id: int) -> None:
 
 
 @router.post("/items", response_model=ItemOut)
-def create_item(body: ItemIn, tasks: BackgroundTasks, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def create_item(body: ItemIn, tasks: BackgroundTasks, user: User = Depends(current_member), db: Session = Depends(get_db)):
     day_ago = datetime.now(timezone.utc) - timedelta(days=1)
     recent = db.scalar(select(func.count()).where(Item.owner_id == user.id, Item.created_at >= day_ago))
     if recent >= settings.max_items_per_day:
@@ -108,18 +108,18 @@ def create_item(body: ItemIn, tasks: BackgroundTasks, user: User = Depends(curre
 
 
 def item_out(item: Item, matches: list[Match] | None = None) -> ItemOut:
-    matches = [m for m in (matches or []) if m.status != "rejected"]
+    matches = [m for m in (matches or []) if m.status in ("chatting", "approved", "returned")]
     return ItemOut(
         id=item.id, kind=item.kind, status=item.status, category=item.category, title=item.title,
         description=item.description, color=item.color, brand=item.brand,
         location_name=item.location_name, event_date=item.event_date,
         has_photo=item.photo_path is not None, secret_details=item.secret_details,
-        match_count=len(matches), best_score=max((m.score for m in matches), default=None),
+        match_count=len(matches),
     )
 
 
 @router.get("/items/mine", response_model=list[ItemOut])
-def my_items(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def my_items(user: User = Depends(current_member), db: Session = Depends(get_db)):
     items = db.scalars(select(Item).where(Item.owner_id == user.id).order_by(Item.created_at.desc())).all()
     ids = [i.id for i in items]
     matches = db.scalars(select(Match).where(
@@ -128,7 +128,7 @@ def my_items(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 @router.delete("/items/{item_id}", status_code=204)
-def close_item(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def close_item(item_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
     item = db.get(Item, item_id)
     if item is None or item.owner_id != user.id:
         raise HTTPException(404, "İlan bulunamadı")
@@ -138,11 +138,11 @@ def close_item(item_id: int, user: User = Depends(current_user), db: Session = D
 
 @router.get("/items/{item_id}/photo")
 def item_photo(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Fotoğrafı yalnız ilan sahibi ve onaylanmış eşleşmedeki karşı taraf görür."""
+    """Fotoğrafı ilan sahibi, onaylanmış eşleşmedeki karşı taraf ve yönetici görür."""
     item = db.get(Item, item_id)
     if item is None or item.photo_path is None:
         raise HTTPException(404, "Fotoğraf yok")
-    if item.owner_id != user.id:
+    if item.owner_id != user.id and not user.is_admin:
         approved = db.scalar(select(Match).where(
             or_(Match.lost_item_id == item.id, Match.found_item_id == item.id),
             Match.status.in_(["approved", "returned"])))

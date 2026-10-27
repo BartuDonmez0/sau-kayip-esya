@@ -56,14 +56,14 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-export type User = { id: number; email: string; full_name: string; phone: string | null };
+export type User = { id: number; email: string; full_name: string; phone: string | null; is_admin: boolean };
 export type Kind = 'lost' | 'found';
 export type Suggestion = { category: string; title: string; color: string | null; brand: string | null; description: string };
 export type UploadResult = { upload_id: string; suggestion: Suggestion; private_info_found: number; source: string };
 export type Item = {
   id: number; kind: Kind; status: string; category: string; title: string; description: string;
   color: string | null; brand: string | null; location_name: string | null; event_date: string;
-  has_photo: boolean; secret_details: string; match_count: number; best_score: number | null;
+  has_photo: boolean; secret_details: string; match_count: number;
 };
 export type ItemInput = {
   kind: Kind; category: string; title: string; description: string; color: string | null; brand: string | null;
@@ -71,15 +71,13 @@ export type ItemInput = {
   upload_id: string | null; secret_details: string;
 };
 export type MatchStatus = 'suggested' | 'requested' | 'chatting' | 'approved' | 'rejected' | 'returned';
+/** Kullanıcıya giden eşleşme: skor yok, eşleştirmeyi sistem arkada yapar. */
 export type Match = {
-  id: number; status: MatchStatus;
-  score: number; percent: number; reasons: string[]; role: 'owner' | 'finder'; my_item_id: number;
+  id: number; status: MatchStatus; role: 'owner' | 'finder'; my_item_id: number;
   other: {
     id: number; category: string; title: string; color: string | null; location_name: string | null;
     event_date: string; description: string | null; has_photo: boolean; secret_details: string | null;
   };
-  claim_message: string | null;
-  requested_by: 'owner' | 'finder' | null;
   contact: { full_name: string; email: string; phone: string | null } | null;
   message_count: number;
   can_message: boolean;
@@ -88,8 +86,7 @@ export type Match = {
 export type ChatMessage = { id: number; mine: boolean; sender: string; body: string; created_at: string; read: boolean };
 export type ChatSummary = {
   match_id: number; status: MatchStatus; role: 'owner' | 'finder'; title: string; category: string; name: string;
-  percent: number; last_message: string | null; last_at: string | null; unread: number;
-  pending_my_answer: boolean; other_online: boolean;
+  last_message: string | null; last_at: string | null; unread: number; other_online: boolean;
 };
 
 export const api = {
@@ -116,12 +113,38 @@ export const api = {
   photoUrl: (id: number) => `${API_URL}/items/${id}/photo`,
 
   match: (id: number) => request<Match>(`/matches/${id}`),
-  requestChat: (id: number, message: string) => request<Match>(`/matches/${id}/request`, json('POST', { message })),
-  accept: (id: number) => request<Match>(`/matches/${id}/accept`, json('POST')),
   chats: () => request<ChatSummary[]>('/chats'),
   approve: (id: number) => request<Match>(`/matches/${id}/approve`, json('POST')),
   reject: (id: number) => request<Match>(`/matches/${id}/reject`, json('POST')),
   returned: (id: number) => request<Match>(`/matches/${id}/returned`, json('POST')),
   messages: (id: number) => request<ChatMessage[]>(`/matches/${id}/messages`),
   sendMessage: (id: number, body: string) => request<ChatMessage>(`/matches/${id}/messages`, json('POST', { body })),
+
+  admin: {
+    stats: () => request<AdminStats>('/admin/stats'),
+    users: () => request<AdminUser[]>('/admin/users'),
+    userItems: (id: number) => request<AdminItem[]>(`/admin/users/${id}/items`),
+    items: () => request<AdminItem[]>('/admin/items'),
+    matches: () => request<AdminMatch[]>('/admin/matches'),
+    match: (id: number) => request<AdminMatch>(`/admin/matches/${id}`),
+    messages: (id: number) => request<AdminMessage[]>(`/admin/matches/${id}/messages`),
+  },
 };
+
+// Yönetici paneli: skor ve gizli bilgiler yalnız burada.
+export type AdminStats = {
+  users: number; lost_open: number; found_open: number; items_total: number;
+  matches: Record<string, number>; messages: number; auto_match_percent: number;
+};
+export type AdminUser = { id: number; email: string; full_name: string; phone: string | null; created_at: string; lost: number; found: number };
+export type AdminItem = {
+  id: number; kind: Kind; status: string; category: string; title: string; description: string; color: string | null;
+  location_name: string | null; event_date: string; secret_details: string; has_photo: boolean;
+  owner_id: number; owner_name: string; owner_email: string; created_at: string;
+};
+export type AdminMatch = {
+  id: number; status: MatchStatus; score: number; percent: number; auto: boolean;
+  parts: Record<string, number | null>; reasons: string[]; lost: AdminItem; found: AdminItem;
+  message_count: number; created_at: string; last_message_at: string | null;
+};
+export type AdminMessage = { id: number; sender_name: string; sender_role: 'owner' | 'finder'; body: string; created_at: string; read: boolean };

@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .db import init_db
 from .realtime import hub
-from .routers import auth, items, matches
+from .routers import admin, auth, items, matches
 
 logging.basicConfig(level=logging.INFO)
 
@@ -29,6 +29,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 app.include_router(auth.router)
 app.include_router(items.router)
 app.include_router(matches.router)
+app.include_router(admin.router)
 
 
 @app.get("/health")

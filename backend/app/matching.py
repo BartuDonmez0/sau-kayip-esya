@@ -8,6 +8,10 @@
    skor en az 0.90 olur: cüzdandaki isim + doğum tarihi tek başına çok güçlü kanıttır.
    Böyle bir kişisel kanıt yoksa skor en fazla 0.85: "siyah anahtar" gibi genel
    benzerlik, sahiplik kanıtı sayılmaz.
+4. Gizli bilgi (kullanıcının yalnız sisteme yazdığı ayırt edici ayrıntı: "anahtarlıkta M harfi",
+   "kılıfın içinde konser bileti") karşı ilanın gizli bilgisi + açıklamasıyla kelime kelime
+   karşılaştırılır. Güçlü örtüşme de sahiplik kanıtıdır: %85 sınırını kaldırır (en fazla %95);
+   isim/tarih/numara kadar kesin olmadığı için %90 tabanı vermez.
 """
 import math
 from datetime import date, datetime, timedelta, timezone
@@ -19,15 +23,18 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .models import Item, Match
+from .text import secret_tokens
 from .realtime import hub
 from .webhooks import emit, match_payload
 
 WEIGHTS = {
-    "semantic": 0.35, "identifiers": 0.30, "category": 0.15,
-    "color": 0.10, "location": 0.05, "date": 0.05,
+    "semantic": 0.25, "identifiers": 0.25, "secret": 0.20, "category": 0.12,
+    "color": 0.08, "location": 0.05, "date": 0.05,
 }
 STRONG_ID = 0.85
+STRONG_SECRET = 0.6
 NO_PROOF_CAP = 0.85
+SECRET_PROOF_CAP = 0.95
 
 # Ham kosinüs benzerliğini 0-1 aralığına yayan (alt, üst) sınırlar; kaynağa göre değişir.
 SEMANTIC_RANGE = {"minilm": (0.35, 0.85)}
@@ -61,6 +68,46 @@ def identifier_score(lost_ids: set[str], found_ids: set[str]) -> float | None:
         elif tok in found_ids:
             score += 0.5  # doğum tarihi / öğrenci no
     return _clamp(score)
+
+
+def _same_word(a: str, b: str) -> bool:
+    """Türkçe ekleri tolere eder: "kilifin" ~ "kilif", "cikartmasi" ~ "cikartma"."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)):
+        return True
+    return SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
+def _covered(tokens: set[str], pool: set[str]) -> float:
+    if not tokens:
+        return 0.0
+    hit = sum(1 for tok in tokens if any(_same_word(tok, p) for p in pool))
+    # 3 ayırt edici ayrıntı tam puan; uzun gizli metinde oran düşmesin.
+    return _clamp(hit / min(len(tokens), 3))
+
+
+def secret_score(lost: Item, found: Item) -> float | None:
+    """Gizli bilgilerin karşı tarafın metninde (gizli bilgi + açıklama) geçme oranı.
+
+    İki taraf da gizli bilgi yazdıysa ikisinin ortalaması; tek taraf yazdıysa yalnız o yön.
+    Hiçbiri yazmadıysa bileşen hesaba katılmaz.
+    """
+    def text(i: Item, secret: bool) -> str:
+        parts = [getattr(i, "description", None), getattr(i, "ai_description", None)]
+        if secret:
+            parts.append(getattr(i, "secret_details", None))
+        return " ".join(filter(None, parts))
+
+    ls, fs = secret_tokens(getattr(lost, "secret_details", "") or ""), secret_tokens(getattr(found, "secret_details", "") or "")
+    if not ls and not fs:
+        return None
+    scores = []
+    if ls:
+        scores.append(_covered(ls, secret_tokens(text(found, True))))
+    if fs:
+        scores.append(_covered(fs, secret_tokens(text(lost, True))))
+    return round(sum(scores) / len(scores), 3)
 
 
 def category_score(a: str, b: str) -> float:
@@ -100,6 +147,8 @@ def combine(parts: dict[str, float | None]) -> float:
     total = sum(WEIGHTS[k] * v for k, v in used.items()) / sum(WEIGHTS[k] for k in used)
     if (parts.get("identifiers") or 0) >= STRONG_ID:
         total = max(total, 0.90 + 0.09 * total)
+    elif (parts.get("secret") or 0) >= STRONG_SECRET:
+        total = min(total, SECRET_PROOF_CAP)
     else:
         total = min(total, NO_PROOF_CAP)
     return round(min(total, 0.99), 4)
@@ -109,9 +158,14 @@ def reasons(parts: dict[str, float | None]) -> list[str]:
     out = []
     ids = parts.get("identifiers")
     if ids is not None and ids >= STRONG_ID:
-        out.append("Kişisel bilgiler (isim, tarih, numara) gizli bilgilerinle eşleşti")
+        out.append("Gizli bilgiler birebir eşleşti (isim, tarih, numara ya da ayrıntı)")
     elif ids:
         out.append("Kişisel bilgilerde kısmi eşleşme")
+    secret = parts.get("secret")
+    if secret is not None and secret >= STRONG_SECRET:
+        out.append("Gizli ayrıntılar karşı tarafın anlattığıyla örtüşüyor")
+    elif secret:
+        out.append("Gizli ayrıntılarda kısmi örtüşme")
     if parts.get("category") == 1:
         out.append("Aynı kategori")
     if parts.get("color") == 1:
@@ -131,6 +185,7 @@ def score_pair(lost: Item, found: Item, cosine: float) -> tuple[float, dict]:
     parts = {
         "semantic": semantic_score(cosine, lost.embed_source),
         "identifiers": identifier_score(set(lost.identifiers or []), set(found.identifiers or [])),
+        "secret": secret_score(lost, found),
         "category": category_score(lost.category, found.category),
         "color": color_score(lost.color, found.color),
         "location": location_score(lost, found),
@@ -142,7 +197,8 @@ def score_pair(lost: Item, found: Item, cosine: float) -> tuple[float, dict]:
 
 
 def run_matching(db: Session, item_id: int) -> int:
-    """Yeni ilan için karşı türdeki açık ilanları skorlar; eşiği geçenleri kaydeder."""
+    """Yeni ilan için karşı türdeki açık ilanları skorlar. Eşiği geçen çift otomatik eşleşir
+    (anonim sohbet açılır); altındakiler yalnız yöneticinin gördüğü aday olarak kalır."""
     item = db.get(Item, item_id)
     if item is None or item.status != "open":
         return 0
@@ -169,12 +225,18 @@ def run_matching(db: Session, item_id: int) -> int:
             continue
         existing = db.scalar(select(Match).where(
             Match.lost_item_id == lost.id, Match.found_item_id == found.id))
+        auto = score >= settings.auto_match_score
         if existing is None:
-            m = Match(lost_item_id=lost.id, found_item_id=found.id, score=score, breakdown=breakdown)
+            m = Match(lost_item_id=lost.id, found_item_id=found.id, score=score, breakdown=breakdown,
+                      status="chatting" if auto else "suggested")
             db.add(m)
-            created.append(m)
+            if auto:
+                created.append(m)
         elif existing.status == "suggested":
             existing.score, existing.breakdown = score, breakdown
+            if auto:
+                existing.status = "chatting"
+                created.append(existing)
     db.commit()
     for m in created:
         emit("match.created", match_payload(m))

@@ -33,4 +33,26 @@ def init_db() -> None:
         # create_all var olan tabloya sütun eklemez; geriye uyumlu küçük göçler burada.
         conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS requested_by varchar(6)"))
         conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at timestamptz"))
-        conn.execute(text("UPDATE matches SET status = 'requested', requested_by = 'owner' WHERE status = 'claimed'"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false"))
+        # Elle istek/kabul akışından otomatik eşleşmeye geçiş: eşiği geçen açık adaylar sohbete döner.
+        conn.execute(text(
+            "UPDATE matches SET status = 'chatting' WHERE status IN ('suggested', 'requested', 'claimed') "
+            "AND score >= :s"), {"s": settings.auto_match_score})
+    ensure_admin()
+
+
+def ensure_admin() -> None:
+    from sqlalchemy import select
+
+    from .models import User
+    from .security import hash_password
+
+    with SessionLocal() as db:
+        email = "admin@ogr.sakarya.edu.tr"
+        user = db.scalar(select(User).where(User.email == email))
+        if user is None:
+            db.add(User(email=email, password_hash=hash_password(settings.admin_password),
+                        full_name="Yönetici", is_admin=True))
+        elif not user.is_admin:
+            user.is_admin = True
+        db.commit()

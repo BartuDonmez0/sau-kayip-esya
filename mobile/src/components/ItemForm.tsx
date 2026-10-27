@@ -5,11 +5,12 @@ import { useState } from 'react';
 import { Image, Text, TextInput, View } from 'react-native';
 
 import {
-  Button, Chips, Eyebrow, Field, Heading, Redacted, s, ScanLine, Screen, Sealed, Step,
+  Button, caps, Chips, Eyebrow, Field, Header, Redacted, ScanLine, Screen, Sealed, sealInput, Step,
 } from '@/components/ui';
 import { api, Kind, UploadResult } from '@/lib/api';
-import { CATEGORIES, colors, COLORS, fonts, isoDaysAgo, LOCATIONS } from '@/lib/constants';
+import { CATEGORIES, COLORS, fonts, isoDaysAgo, LOCATIONS, space } from '@/lib/constants';
 import { notify } from '@/lib/notify';
+import { useTheme } from '@/lib/theme';
 
 const DATE_OPTIONS = [
   { key: '0', label: 'Bugün' },
@@ -21,29 +22,32 @@ const DATE_OPTIONS = [
 
 const COPY = {
   lost: {
-    color: colors.lost,
     eyebrow: 'Kayıp ilanı',
-    headline: ['Neyi', 'kaybettin?'],
+    headline: 'Neyi kaybettin?',
     where: 'Nerede, ne zaman?',
     secretTitle: 'Gizli bilgi · kimse görmez',
-    secretPlaceholder: 'Ayşe Kaya, 12.03.2004 · öğrenci kartı + 2 banka kartı',
+    secretHint: 'Eşleşmede en çok bu bilgi işe yarar. Yalnız senin bilebileceğin ayrıntıları yaz: içindeki isim, doğum tarihi, numara, çıkartma, çizik, içindeki eşyalar.',
+    secretPlaceholder: 'Ayşe Kaya, 12.03.2004 · içinde 2 banka kartı ve kedi çıkartması var',
     submit: 'Kayıp ilanı ver',
   },
   found: {
-    color: colors.found,
     eyebrow: 'Bulunan eşya',
-    headline: ['Ne', 'buldun?'],
+    headline: 'Ne buldun?',
     where: 'Nerede, ne zaman buldun?',
     secretTitle: 'Gizli not · sahibini doğrulamak için',
-    secretPlaceholder: 'İçinde Ziraat kartı ve vesikalık var',
+    secretHint: 'İlk bakışta görünmeyen ayrıntıları yaz: karttaki isim, içindeki eşyalar, iz ve işaretler. Sistem bunları sahibinin yazdıklarıyla karşılaştırır, kimseye göstermez.',
+    secretPlaceholder: 'Kartta AYŞE KAYA yazıyor, içinde Ziraat kartı ve vesikalık var',
     submit: 'Bulunan eşyayı bildir',
   },
 } as const;
 
-const PHOTO_H = 240;
+const PHOTO_H = 200;
 
 export default function ItemForm({ kind }: { kind: Kind }) {
   const copy = COPY[kind];
+  const { t } = useTheme();
+  const accent = kind === 'lost' ? t.lost : t.found;
+  const accentInk = kind === 'lost' ? t.lostInk : t.foundInk;
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [upload, setUpload] = useState<UploadResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -79,7 +83,7 @@ export default function ItemForm({ kind }: { kind: Kind }) {
       const sg = res.suggestion;
       // Fotoğraftan gelen öneriyi yalnız boş alanlara yaz; kullanıcının yazdığını ezme.
       if (sg.category && sg.category !== 'diger') setCategory((c) => c ?? sg.category);
-      if (sg.title) setTitle((t) => t || sg.title);
+      if (sg.title) setTitle((v) => v || sg.title);
       if (sg.description) setDescription((d) => d || sg.description);
       if (sg.color) setColor((c) => c ?? sg.color);
       if (sg.brand) setBrand((b) => b || sg.brand!);
@@ -109,8 +113,8 @@ export default function ItemForm({ kind }: { kind: Kind }) {
         location_name: locationName, lat: coords?.lat ?? null, lng: coords?.lng ?? null,
         event_date: isoDaysAgo(Number(daysAgo)), upload_id: upload?.upload_id ?? null, secret_details: secret,
       });
-      reset();
-      router.push({ pathname: '/item/[id]', params: { id: String(item.id), created: '1' } });
+      // Geri okuyla forma değil ana sayfaya dönülsün.
+      router.replace({ pathname: '/item/[id]', params: { id: String(item.id), created: '1' } });
     } catch (e: any) {
       notify('İlan kaydedilemedi', e.message);
     } finally {
@@ -118,75 +122,67 @@ export default function ItemForm({ kind }: { kind: Kind }) {
     }
   }
 
-  function reset() {
-    setPhotoUri(null); setUpload(null); setCategory(null); setTitle(''); setDescription('');
-    setColor(null); setBrand(''); setLocationName(null); setCoords(null); setDaysAgo('0'); setSecret('');
-  }
-
   return (
-    <Screen top>
-      <View style={{ gap: 8 }}>
-        <Eyebrow color={copy.color}>{copy.eyebrow}</Eyebrow>
-        <Heading size={34}>
-          {copy.headline[0]} <Text style={{ fontFamily: fonts.italic, color: copy.color }}>{copy.headline[1]}</Text>
-        </Heading>
-      </View>
-
+    <Screen header={<Header back eyebrow={copy.eyebrow} eyebrowColor={accent} title={copy.headline} />} gap={22}>
       <Step n="01" title="Fotoğraf">
-        <View style={{ height: PHOTO_H, borderWidth: 1.5, borderColor: colors.ink, borderStyle: photoUri ? 'solid' : 'dashed', overflow: 'hidden', backgroundColor: colors.paperDeep }}>
+        <View style={{
+          height: PHOTO_H, borderRadius: 12, borderWidth: 1, borderColor: t.rule, borderStyle: photoUri ? 'solid' : 'dashed',
+          overflow: 'hidden', backgroundColor: t.card,
+        }}>
           {photoUri ? (
             <>
               <Image source={{ uri: photoUri }} style={{ width: '100%', height: '100%' }} />
-              {analyzing ? <ScanLine height={PHOTO_H} color={copy.color} /> : null}
+              {analyzing ? <ScanLine height={PHOTO_H} color={accent} /> : null}
             </>
           ) : (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 6 }}>
-              <Text style={[s.serif, { textAlign: 'center' }]}>Fotoğraf yok</Text>
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+              <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: t.soft }}>fotoğraf yok</Text>
             </View>
           )}
         </View>
-        {analyzing || upload ? <Readout analyzing={analyzing} upload={upload} accent={copy.color} /> : null}
+        {analyzing || upload ? <Readout analyzing={analyzing} upload={upload} accent={accent} /> : null}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title="Kamera" color={copy.color} onPress={() => pick('camera')} style={{ flex: 1 }} />
-          <Button title="Galeri" variant="ghost" onPress={() => pick('library')} style={{ flex: 1 }} />
+          <Button title="Kamera" color={accent} onPress={() => pick('camera')} style={{ flex: 1 }} />
+          <Button title="Galeri" variant="ghost" color={accent} textColor={accentInk} onPress={() => pick('library')} style={{ flex: 1 }} />
         </View>
       </Step>
 
       <Step n="02" title="Ne?">
-        <Chips color={copy.color} value={category} onChange={setCategory}
+        <Chips color={accent} value={category} onChange={setCategory}
           options={Object.entries(CATEGORIES).map(([key, label]) => ({ key, label }))} />
         <Field label="Başlık" value={title} onChangeText={setTitle} placeholder="Siyah deri cüzdan" maxLength={120} />
         <Field label="Ayırt edici özellikler" value={description} onChangeText={setDescription} multiline
           placeholder="Köşesi yıpranmış, içinde fermuarlı bölme var" maxLength={2000} />
         <Eyebrow>Renk</Eyebrow>
-        <Chips color={colors.ink} value={color} onChange={setColor}
+        <Chips color={accent} value={color} onChange={setColor}
           options={Object.entries(COLORS).map(([key, c]) => ({ key, label: c.label, swatch: c.hex }))} />
         <Field label="Marka / model" value={brand} onChangeText={setBrand} maxLength={60} placeholder="varsa" />
       </Step>
 
       <Step n="03" title={copy.where}>
-        <Chips color={copy.color} value={locationName} onChange={setLocationName}
+        <Chips color={accent} value={locationName} onChange={setLocationName}
           options={LOCATIONS.map((l) => ({ key: l, label: l }))} />
-        <Button title={coords ? 'Konum eklendi ✓' : 'Bulunduğum konumu ekle'} variant="ghost" onPress={addMyLocation} />
-        <Chips color={copy.color} value={daysAgo} onChange={setDaysAgo} options={DATE_OPTIONS} />
+        <Button title={coords ? 'Konum eklendi ✓' : 'Bulunduğum konumu ekle'} variant="ghost" color={t.rule} textColor={t.ink}
+          onPress={addMyLocation} />
+        <Chips color={accent} value={daysAgo} onChange={setDaysAgo} options={DATE_OPTIONS} />
       </Step>
 
       <Step n="04" title="Gizli bilgi">
+        <Text style={{ fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: t.soft }}>{copy.secretHint}</Text>
         <Sealed title={copy.secretTitle}>
           <TextInput value={secret} onChangeText={setSecret} multiline maxLength={1000}
-            placeholder={copy.secretPlaceholder} placeholderTextColor="#8C8576"
-            style={{ fontFamily: fonts.medium, fontSize: 16, color: colors.paper, minHeight: 64, textAlignVertical: 'top',
-              borderBottomWidth: 1, borderColor: '#4A453C', paddingVertical: 8 }} />
+            placeholder={copy.secretPlaceholder} placeholderTextColor="#7D89A3" style={sealInput(t)} />
         </Sealed>
       </Step>
 
-      <Button title={`${copy.submit}  →`} color={copy.color} onPress={submit} loading={saving} disabled={analyzing} />
+      <Button big title={`${copy.submit}  →`} color={accent} onPress={submit} loading={saving} disabled={analyzing} />
     </Screen>
   );
 }
 
 /** Fotoğraf analizinin dökümü: ne okundu, ne sansürlendi. */
 function Readout({ analyzing, upload, accent }: { analyzing: boolean; upload: UploadResult | null; accent: string }) {
+  const { t } = useTheme();
   const rows: [string, React.ReactNode][] = analyzing
     ? [['durum', 'taranıyor…']]
     : [
@@ -195,18 +191,18 @@ function Readout({ analyzing, upload, accent }: { analyzing: boolean; upload: Up
         ['marka', upload!.suggestion.brand || '—'],
         ['kişisel bilgi', upload!.private_info_found
           ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Redacted widths={Array.from({ length: Math.min(upload!.private_info_found, 4) }, (_, i) => [46, 30, 58, 38][i])} height={11} />
-              <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.ink }}>{upload!.private_info_found} bilgi gizlendi</Text>
+              <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: t.ink }}>{upload!.private_info_found} bilgi gizlendi</Text>
+              <Redacted widths={Array.from({ length: Math.min(upload!.private_info_found, 3) }, (_, i) => [34, 22, 28][i])} />
             </View>
           : 'okunmadı'],
         ['analiz', upload!.source === 'deepseek' ? 'OCR + DeepSeek' : 'OCR (yerel)'],
       ];
   return (
-    <View style={{ borderLeftWidth: 3, borderColor: accent, paddingLeft: 12, gap: 6 }}>
+    <View style={{ borderLeftWidth: 3, borderColor: accent, paddingLeft: space.md, gap: 6 }}>
       {rows.map(([k, v]) => (
-        <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ width: 110, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, color: colors.inkSoft, textTransform: 'uppercase' }}>{k}</Text>
-          {typeof v === 'string' ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: colors.ink }}>{v}</Text> : v}
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ width: 96, fontFamily: fonts.semi, fontSize: 11, letterSpacing: 1, color: t.soft }}>{caps(k)}</Text>
+          {typeof v === 'string' ? <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: t.ink }}>{v}</Text> : v}
         </View>
       ))}
     </View>

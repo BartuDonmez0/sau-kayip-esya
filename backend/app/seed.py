@@ -62,8 +62,9 @@ LOST = {
 TEST_USERS = ["test01", "test02", "test03"]
 TEST_DOMAIN = "ogr.sakarya.edu.tr"
 
-# (sahip, tür, ilan). Beklenen: A ≥%90 (gizli bilgi tutuyor), B kanıtsız orta skor (≤%85),
-# C ≥%90; şemsiye, sweatshirt ve saat hiçbir şeyle eşleşmez.
+# (sahip, tür, ilan). Skorlar yalnız yönetici panelinde görünür; %70 ve üstü otomatik eşleşir.
+# Beklenen: A ≥%90 (isim + numara), B kanıtsız ≤%85, C ≥%90 (isim + doğum tarihi),
+# D gizli ayrıntı örtüşmesiyle %85 üstü; şemsiye, sweatshirt ve saat hiçbir şeyle eşleşmez.
 TEST_ITEMS = [
     # A: test01 kaybetti, test02 buldu, gizli bilgi tutuyor
     ("test01", "lost", dict(category="canta", title="Lacivert sırt çantam", color="lacivert",
@@ -90,6 +91,15 @@ TEST_ITEMS = [
         location_name="Yemekhane", event_date=d(0),
         description="Şeffaf kartlık içinde öğrenci kartı, tepsi bölümünde bulundu.",
         secret_details="Kartta TEST İKİ, 05.06.2003 yazıyor")),
+    # D: kişisel bilgi yok ama gizli ayrıntı (çıkartma) iki tarafta da var -> %85 sınırını aşar
+    ("test03", "lost", dict(category="diger", title="Gri termos", color="gri",
+        location_name="Kütüphane", event_date=d(1),
+        description="Gri çelik termos, 500 ml, kapağı siyah.",
+        secret_details="Termosun altında kedi çıkartması ve çizik var")),
+    ("test01", "found", dict(category="diger", title="Gri termos bulundu", color="gri",
+        location_name="Kütüphane", event_date=d(1),
+        description="Gri metal termos, siyah kapaklı, masada kalmış.",
+        secret_details="Altına kedi çıkartması yapıştırılmış")),
     # Eşleşmeyenler
     ("test01", "lost", dict(category="diger", title="Mor şemsiye", color="mor",
         location_name="Fen-Edebiyat Fakültesi", event_date=d(3),

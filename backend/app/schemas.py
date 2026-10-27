@@ -29,6 +29,7 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     phone: str | None
+    is_admin: bool = False
 
 
 class Suggestion(BaseModel):
@@ -75,7 +76,6 @@ class ItemOut(BaseModel):
     has_photo: bool
     secret_details: str
     match_count: int = 0
-    best_score: float | None = None
 
 
 class Contact(BaseModel):
@@ -94,20 +94,16 @@ class CounterpartItem(BaseModel):
     event_date: date
     description: str | None = None
     has_photo: bool = False
-    secret_details: str | None = None  # yalnız bulan kişi, sahiplenme talebinde görür
+    secret_details: str | None = None  # yalnız bulan kişi, eşleşme kurulunca görür
 
 
 class MatchOut(BaseModel):
     id: int
+    """Kullanıcıya giden eşleşme. Skor yok: eşleştirmeyi sistem arkada yapar."""
     status: str
-    score: float
-    percent: int
-    reasons: list[str]
     role: Literal["owner", "finder"]
     my_item_id: int
     other: CounterpartItem
-    claim_message: str | None = None  # sohbet isteğinin ilk mesajı
-    requested_by: str | None = None   # owner | finder
     contact: Contact | None = None
     message_count: int = 0
     can_message: bool = False
@@ -122,11 +118,9 @@ class ChatSummary(BaseModel):
     title: str             # karşı tarafın ilan başlığı
     category: str
     name: str              # onaydan önce rol, sonra ad
-    percent: int
     last_message: str | None
     last_at: datetime | None
     unread: int
-    pending_my_answer: bool  # karşı taraf istek gönderdi, cevabımı bekliyor
     other_online: bool
 
 
@@ -143,8 +137,68 @@ class MessageOut(BaseModel):
     read: bool = False
 
 
-class ClaimIn(BaseModel):
-    message: str = Field(min_length=5, max_length=1000)
-
-
 TokenOut.model_rebuild()
+
+
+# --- Yönetici paneli (skor ve gizli bilgiler yalnız burada) ---
+
+class AdminStats(BaseModel):
+    users: int
+    lost_open: int
+    found_open: int
+    items_total: int
+    matches: dict[str, int]
+    messages: int
+    auto_match_percent: int
+
+
+class AdminUser(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    phone: str | None
+    created_at: datetime
+    lost: int
+    found: int
+
+
+class AdminItem(BaseModel):
+    id: int
+    kind: str
+    status: str
+    category: str
+    title: str
+    description: str
+    color: str | None
+    location_name: str | None
+    event_date: date
+    secret_details: str
+    has_photo: bool
+    owner_id: int
+    owner_name: str
+    owner_email: str
+    created_at: datetime
+
+
+class AdminMatch(BaseModel):
+    id: int
+    status: str
+    score: float
+    percent: int
+    auto: bool  # eşiği geçti, sistem otomatik eşleştirdi
+    parts: dict[str, float | None]
+    reasons: list[str]
+    lost: AdminItem
+    found: AdminItem
+    message_count: int
+    created_at: datetime
+    last_message_at: datetime | None
+
+
+class AdminMessage(BaseModel):
+    id: int
+    sender_name: str
+    sender_role: Literal["owner", "finder"]
+    body: str
+    created_at: datetime
+    read: bool

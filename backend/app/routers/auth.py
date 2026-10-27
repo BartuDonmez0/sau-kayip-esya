@@ -13,7 +13,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def user_out(u: User) -> UserOut:
-    return UserOut(id=u.id, email=u.email, full_name=u.full_name, phone=u.phone)
+    return UserOut(id=u.id, email=u.email, full_name=u.full_name, phone=u.phone, is_admin=u.is_admin)
 
 
 @router.post("/register", response_model=TokenOut)

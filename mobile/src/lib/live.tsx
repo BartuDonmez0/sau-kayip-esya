@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMessage, wsUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { colors, fonts, space } from '@/lib/constants';
+import { fonts, space } from '@/lib/constants';
+import { useTheme } from '@/lib/theme';
 
 /** Sunucudan gelen canlı olaylar (backend/app/realtime.py). */
 export type LiveEvent =
@@ -25,10 +26,8 @@ type LiveState = {
 const LiveContext = createContext<LiveState | null>(null);
 
 const EVENT_TEXT: Record<string, string> = {
-  'match.created': 'Yeni eşleşme',
-  'chat.requested': 'Sohbet isteği geldi',
-  'chat.accepted': 'Sohbet isteğin kabul edildi',
-  'chat.rejected': 'Eşleşme kapatıldı',
+  'match.created': 'Eşleşme bulundu, sohbet açıldı',
+  'chat.rejected': 'Sohbet kapatıldı',
   'match.approved': 'Teslim onaylandı',
   'match.returned': 'Eşya teslim edildi',
 };
@@ -55,7 +54,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   }, [toastY]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || user.is_admin) return;
     let ws: WebSocket | null = null;
     let closed = false;
     let retry = 0;
@@ -119,19 +118,22 @@ export function LiveProvider({ children }: { children: ReactNode }) {
 
 function Toast({ y, title, body, onPress }: { y: Animated.Value; title: string; body: string; onPress: () => void }) {
   const insets = useSafeAreaInsets();
+  const { t } = useTheme();
   return (
     <Animated.View style={{
       position: 'absolute', left: space.md, right: space.md, top: insets.top + space.sm, transform: [{ translateY: y }],
     }}>
       <Pressable onPress={onPress} style={{
-        backgroundColor: colors.ink, padding: space.md, flexDirection: 'row', gap: space.md, alignItems: 'center',
-        borderLeftWidth: 4, borderLeftColor: colors.found,
+        backgroundColor: t.card, padding: space.md, flexDirection: 'row', gap: space.md, alignItems: 'center',
+        borderRadius: 14, borderWidth: 1, borderColor: t.rule,
         shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
       }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.found }} />
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.foundSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.found }} />
+        </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: fonts.bold, color: colors.paper, fontSize: 13 }}>{title}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: fonts.body, color: '#CFC8BA', fontSize: 13 }}>{body}</Text>
+          <Text style={{ fontFamily: fonts.bold, color: t.ink, fontSize: 14 }}>{title}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: fonts.body, color: t.soft, fontSize: 13 }}>{body}</Text>
         </View>
       </Pressable>
     </Animated.View>

@@ -16,10 +16,12 @@ Kullanıcıya Türkçe yaz. Arayüz metinleri Türkçe. Kod tanımlayıcıları 
 | `backend/app/webhooks.py` | İmzalı giden webhook olayları |
 | `backend/app/seed.py` | Demo kullanıcı + ilanlar (`SEED_DEMO=true` ise boş DB'ye açılışta) |
 | `mobile/` | Expo (SDK 58) + Expo Router + TypeScript. iOS, Android ve web (React Native Web). |
-| `mobile/src/app/` | Ekranlar (dosya = route). `(tabs)/`: Ana Sayfa, Kaybettim, Buldum, Sohbetler, İlanlarım. `chat/[id]`: WhatsApp tarzı sohbet |
+| `mobile/src/app/` | Ekranlar (dosya = route). `(tabs)/`: Anasayfa, İlanlarım, Sohbet. Ayrı sayfa: `kaybettim`, `buldum`, `ayarlar`, `chat/[id]` (WhatsApp tarzı sohbet), `match/[id]` (eşleşme bilgisi) |
+| `mobile/src/app/admin/` + `admin-match/`, `admin-user/` | Yönetici paneli (yalnız `is_admin`): Panel, Eşleşmeler (skorlu), Kullanıcılar, sohbet dökümü |
 | `mobile/src/lib/live.tsx` | Tek WebSocket, yeniden bağlanma, `useLive(fn)` aboneliği, üstte bildirim bandı |
-| `mobile/src/components/ui.tsx` | Tasarım sistemi bileşenleri (Tag, ScoreStamp, Sealed, Redacted, Step, Button...) |
-| `mobile/src/lib/constants.ts` | Renk paleti, fontlar, boşluk ölçüleri, kategori/renk/konum listeleri |
+| `mobile/src/components/ui.tsx` | Tasarım sistemi bileşenleri (Screen, Header, Card, ScoreRing, Sealed, Redacted, Step, Button...) |
+| `mobile/src/lib/theme.tsx` | Renk paleti, açık/koyu tema (`useTheme`) |
+| `mobile/src/lib/constants.ts` | Fontlar, boşluk ölçüleri, kategori/renk/konum listeleri |
 | `mobile/src/lib/responsive.ts` | Kırılımlar (sm <360, md <600, lg), yazı ölçeği, içerik genişliği |
 | `scripts/` | `kurulum.sh` / `kurulum.ps1` (tek komut kurulum), `adresler.sh` (erişim adresleri) |
 | `mobile/Dockerfile` + `nginx.conf` | Web derlemesi; `/api/` → backend proxy |
@@ -42,7 +44,8 @@ npx expo install <paket>                   # paket ekleme: npm install değil, S
 ```
 Adresler: web `:18300`, API `:18380` (`/docs`, Swagger'da "Authorize" = e-posta + şifre), DB yalnız `127.0.0.1:15433`.
 Demo hesapları (şifre `Demo12345`): `ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan), `mehmet@ogr.sakarya.edu.tr`.
-Test hesapları: `test01`, `test02`, `test03` (kimlik = şifre; `seed.py` `TEST_ITEMS`: 2 güçlü, 1 kanıtsız eşleşme, 3 eşleşmeyen ilan). Girişte `@` yoksa `@ogr.sakarya.edu.tr` eklenir.
+Test hesapları: `test01`, `test02`, `test03` (kimlik = şifre; `seed.py` `TEST_ITEMS`: 3 kanıtlı, 1 kanıtsız eşleşme, 3 eşleşmeyen ilan). Girişte `@` yoksa `@ogr.sakarya.edu.tr` eklenir.
+Yönetici: `admin` / `admin` (`ADMIN_PASSWORD` ile değişir; açılışta yoksa oluşturulur, `users.is_admin`).
 
 Backend kodu imaja kopyalanır: değişiklikten sonra `docker compose up -d --build api`. Web için `--build web`.
 
@@ -50,12 +53,15 @@ Backend kodu imaja kopyalanır: değişiklikten sonra `docker compose up -d --bu
 - **Herkese açık ilan listesi yok.** Kimse "bulunanlar"a göz atamaz; kullanıcı yalnız kendi ilanlarını ve sistemin önerdiği eşleşmeleri görür. `/items` altına genel listeleme ucu ekleme.
 - `secret_details` ve `identifiers` hiçbir yanıtta karşı tarafa ham dönmez. İstisna: bulan kişi, sahiplenme talebi gelmişse sahibin `secret_details`'ini görür (doğrulamak için).
 - Fotoğraf yalnız ilan sahibine ve `approved`/`returned` eşleşmedeki karşı tarafa açılır (`GET /items/{id}/photo`). Yüklemede EXIF/GPS silinir (yeniden JPEG).
-- Akış: `suggested → requested (biri sohbet isteği yollar) → chatting (karşı taraf kabul eder) → approved (yalnız bulan kişi) → returned`; açık aşamalarda `rejected`. İsteği gönderen kendi isteğini kabul edemez. Mesaj yalnız `chatting`/`approved`'da.
+- Akış: skor ≥ `AUTO_MATCH_SCORE` (0.70) ise eşleşme doğrudan `chatting` olarak kurulur (anonim sohbet açılır, iki tarafa bildirim); altı `suggested` kalır ve yalnız yönetici görür. `chatting → approved` (yalnız bulan kişi) `→ returned`; `chatting → rejected` ("Benim değil"). Mesaj yalnız `chatting`/`approved`'da.
+- **Kullanıcıya skor, yüzde, gerekçe gösterme** (API'de de yok: `MatchOut`, `ChatSummary`, `ItemOut`). Skor ve bileşenleri yalnız `/admin/*`.
+- Yönetici ilan vermez, eşleşmeye taraf olmaz (`current_member` 403); yönetici uçları `current_admin`.
 - İletişim bilgisi (ad, e-posta, telefon) ve fotoğraf yalnız `approved` sonrası. Mesajlarda onaya kadar gönderen adı yerine rol yazılır.
 - Her durum değişikliği `notify()` ile hem canlı kanala hem webhook'a gider; yeni uç eklerken ikisini de unutma.
-- Kişisel kanıt (isim/doğum tarihi/numara) olmadan skor en fazla %85; güçlü kanıtla en az %90. Bu sınırı gevşetme: genel benzerlik sahiplik kanıtı değildir.
+- Kişisel kanıt (isim/doğum tarihi/numara) olmadan skor en fazla %85; güçlü kanıtla en az %90. Gizli ayrıntı (`secret` bileşeni) güçlü örtüşürse sınır %95'e çıkar ama %90 tabanı vermez. Bu sınırları gevşetme: genel benzerlik sahiplik kanıtı değildir.
 - Webhook gövdesine gizli bilgi, iletişim veya mesaj metni koyma.
 - Ekranda Alert yerine `lib/notify.ts` kullan (web'de Alert görünmez).
+- Renkler `useTheme()`'den gelir (koyu tema var); sabit renk yazma. Büyük harf için `caps()` (Türkçe i/ı).
 - Her ekran `Screen` içinde; başlıklar `Heading` (ekrana göre ölçeklenir). Sabit piksel genişlik verme; boşluklar `space`, dokunma alanı en az `TOUCH`. Küçük telefonda (`useLayout().compact`) sıkıştır, geniş ekranda içerik zaten 520 px'te ortalanır.
 
 ## Dikkat

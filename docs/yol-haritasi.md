@@ -1,7 +1,7 @@
 # Yol haritası ve açık işler
 
-## Durum (27 Ekim 2026)
-Çalışan: kayıt/giriş (yalnız SAÜ e-postası), Kaybettim/Buldum formları, fotoğraftan OCR + renk + (anahtarla) DeepSeek, gizli tanımlayıcılar, pgvector eşleştirme ve skor, sohbet isteği → kabul/ret → canlı sohbet (WebSocket, okundu bilgisi, WhatsApp tarzı ekran ve Sohbetler sekmesi) → teslim onayı → teslim, imzalı webhook'lar, Swagger Authorize, Docker'da web (telefon çerçevesi), demo verisi, 11 backend testi.
+## Durum (28 Ekim 2026)
+Çalışan: kayıt/giriş (yalnız SAÜ e-postası), Kaybettim/Buldum formları, fotoğraftan OCR + renk + (anahtarla) DeepSeek, gizli tanımlayıcılar, pgvector eşleştirme ve skor, %70 üstünde otomatik eşleşme → anonim canlı sohbet (WebSocket, okundu bilgisi, WhatsApp tarzı ekran) → teslim onayı → teslim, gizli ayrıntı skoru, yönetici paneli, 3A tasarımı (açık/koyu tema), imzalı webhook'lar, Swagger Authorize, Docker'da web (telefon çerçevesi), demo verisi, 11 backend testi.
 
 Denenmedi: gerçek telefonda Expo Go, DeepSeek anahtarıyla gerçek analiz, gerçek kart fotoğraflarıyla OCR doğruluğu.
 

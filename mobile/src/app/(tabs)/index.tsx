@@ -1,16 +1,18 @@
-import { Href, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { ReactNode, useCallback, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { HandIcon, LensIcon } from '@/components/icons';
-import ItemTag from '@/components/ItemTag';
-import { Eyebrow, Heading, Notice, s, Screen } from '@/components/ui';
+import ItemCard from '@/components/ItemCard';
+import { Header, Notice, Screen, SectionHead, useStyles } from '@/components/ui';
 import { api, Item } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { colors, fonts, space, todayStamp } from '@/lib/constants';
+import { fonts, space, todayStamp } from '@/lib/constants';
+import { useTheme } from '@/lib/theme';
 
 export default function Home() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
+  const st = useStyles();
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,52 +33,37 @@ export default function Home() {
     load();
   }, [load]));
 
-  // Ana sayfada yalnız eşleşmesi olan ilanlar; tam liste "İlanlarım"da.
-  const withMatches = items.filter((i) => i.match_count > 0 && i.status !== 'closed').slice(0, 3);
+  // Ana sayfada yalnız süren eşleşmeler; tam liste "İlanlarım"da.
+  const withMatches = items.filter((i) => i.match_count > 0 && i.status !== 'closed' && i.status !== 'returned').slice(0, 3);
 
   return (
-    <Screen top refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <View style={{ gap: space.sm }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Eyebrow>{todayStamp()}</Eyebrow>
-          <Pressable onPress={signOut} hitSlop={12}><Eyebrow color={colors.ink}>Çıkış</Eyebrow></Pressable>
-        </View>
-        <Heading>
-          Merhaba <Text style={{ fontFamily: fonts.italic }}>{user?.full_name.split(' ')[0]}</Text>.
-        </Heading>
+    <Screen header={<Header eyebrow={todayStamp()} title={`Merhaba, ${user?.full_name.split(' ')[0] ?? ''}`} gear />}
+      refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <Ticket kind="lost" label="Kaybettim" icon={<LensIcon color="#F5F1E8" size={28} />} onPress={() => router.push('/kaybettim')} />
+        <Ticket kind="found" label="Buldum" icon={<HandIcon color="#F5F1E8" size={28} />} onPress={() => router.push('/buldum')} />
       </View>
 
-      <TornTicket />
+      <SectionHead title="Son eşleşmeler" action="Tümü" onAction={() => router.push('/ilanlarim')} />
 
       {error ? <Notice tone="warn">{error}</Notice> : null}
-
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderBottomWidth: 1.5, borderColor: colors.ink, paddingBottom: 6 }}>
-        <Text style={s.serif}>Son eşleşmeler</Text>
-        <Pressable onPress={() => router.push('/ilanlarim' as Href)} hitSlop={12}><Eyebrow color={colors.ink}>Tümü →</Eyebrow></Pressable>
-      </View>
-
-      {withMatches.length === 0 && !loading ? <Text style={s.muted}>Henüz eşleşme yok.</Text> : null}
-      {withMatches.map((it) => <ItemTag key={it.id} item={it} />)}
+      {withMatches.length === 0 && !loading ? <Text style={st.muted}>Henüz eşleşme yok.</Text> : null}
+      {withMatches.map((it) => <ItemCard key={it.id} item={it} />)}
     </Screen>
   );
 }
 
-/** Ortadan kesik çizgiyle ikiye ayrılmış bilet: solda Kaybettim, sağda Buldum. */
-function TornTicket() {
+/** Ana sayfadaki iki büyük kutu: Kaybettim / Buldum. */
+function Ticket({ kind, label, icon, onPress }: { kind: 'lost' | 'found'; label: string; icon: ReactNode; onPress: () => void }) {
+  const { t } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', borderWidth: 1.5, borderColor: colors.ink, height: 150 }}>
-      <Half color={colors.lost} label="Kaybettim" icon={<LensIcon color={colors.paper} size={28} />} onPress={() => router.push('/kaybettim')} />
-      <View style={{ width: 0, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: colors.paper }} />
-      <Half color={colors.found} label="Buldum" icon={<HandIcon color={colors.paper} size={28} />} onPress={() => router.push('/buldum')} />
-    </View>
-  );
-}
-
-function Half({ color, label, icon, onPress }: { color: string; label: string; icon: React.ReactNode; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ flex: 1, backgroundColor: color, padding: space.lg, justifyContent: 'space-between', opacity: pressed ? 0.85 : 1 })}>
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={({ pressed }) => ({
+        flex: 1, minWidth: 0, height: 150, borderWidth: 1.5, borderColor: t.ticketBorder, borderRadius: 22, padding: 14,
+        backgroundColor: kind === 'lost' ? t.lost : t.found, justifyContent: 'space-between', opacity: pressed ? 0.85 : 1,
+      })}>
       {icon}
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.display, fontSize: 24, color: colors.paper }}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.ticket, fontSize: 22, letterSpacing: -0.3, color: '#F5F1E8' }}>{label}</Text>
     </Pressable>
   );
 }

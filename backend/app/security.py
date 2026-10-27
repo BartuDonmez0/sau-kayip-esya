@@ -53,6 +53,19 @@ def current_user(
     return user
 
 
+def current_admin(user: User = Depends(current_user)) -> User:
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnız yönetici")
+    return user
+
+
+def current_member(user: User = Depends(current_user)) -> User:
+    """İlan ve eşleşme uçları: yönetici ilan vermez, eşleşmeye taraf olmaz."""
+    if user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Yönetici hesabıyla ilan verilmez")
+    return user
+
+
 class LoginLimiter:
     """E-posta başına 15 dakikada 5 hatalı deneme. Tek süreçlik demo için bellek içi."""
 

@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
-import { Button, Eyebrow, Field, Heading, Screen } from '@/components/ui';
+import { Button, Field, Header, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { colors, fonts, space } from '@/lib/constants';
+import { space } from '@/lib/constants';
 import { notify } from '@/lib/notify';
 import { useLayout } from '@/lib/responsive';
+import { useTheme } from '@/lib/theme';
 
 export default function Register() {
   const { signIn } = useAuth();
   const { compact } = useLayout();
+  const { t } = useTheme();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -32,22 +34,16 @@ export default function Register() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.paper }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen center>
-        <View style={{ gap: space.sm }}>
-          <Eyebrow>Yeni hesap</Eyebrow>
-          <Heading size={compact ? 30 : 34}>
-            Hesap <Text style={{ fontFamily: fonts.italic, color: colors.navy }}>oluştur.</Text>
-          </Heading>
-        </View>
-        <View style={{ gap: compact ? space.lg : space.xl }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen header={<Header back eyebrow="Yeni hesap" title="Hesap oluştur" />}>
+        <View style={{ gap: compact ? space.md : space.lg }}>
           <Field label="Ad soyad" value={fullName} onChangeText={setFullName} autoComplete="name" textContentType="name" />
           <Field label="Üniversite e-postası" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false}
             keyboardType="email-address" textContentType="emailAddress" placeholder="ad.soyad@ogr.sakarya.edu.tr" />
           <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" textContentType="telephoneNumber" placeholder="isteğe bağlı" />
           <Field label="Şifre" value={password} onChangeText={setPassword} secureTextEntry textContentType="newPassword"
             hint="En az 8 karakter" returnKeyType="go" onSubmitEditing={submit} />
-          <Button title="Kayıt ol  →" onPress={submit} loading={loading} />
+          <Button big title="Kayıt ol  →" onPress={submit} loading={loading} />
         </View>
       </Screen>
     </KeyboardAvoidingView>

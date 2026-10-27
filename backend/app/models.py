@@ -21,6 +21,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(100))
     full_name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str | None] = mapped_column(String(30))
+    # Yönetici yalnız izler (eşleşmeler, kullanıcılar, sohbetler); ilan vermez.
+    is_admin: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -73,7 +75,8 @@ class Match(Base):
     found_item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
     score: Mapped[float] = mapped_column(Float)
     breakdown: Mapped[dict] = mapped_column(JSONB, default=dict)
-    # suggested -> requested -> chatting -> approved -> returned ; açık aşamalarda -> rejected
+    # Skor eşiği geçerse doğrudan chatting (otomatik eşleşme), geçmezse suggested (yalnız yönetici görür).
+    # chatting -> approved -> returned ; chatting -> rejected. requested eski akıştan kalma.
     status: Mapped[str] = mapped_column(String(10), default="suggested")
     requested_by: Mapped[str | None] = mapped_column(String(6))  # owner | finder
     claim_message: Mapped[str | None] = mapped_column(Text)

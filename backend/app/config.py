@@ -23,10 +23,14 @@ class Settings(BaseSettings):
     webhook_urls: str = ""
     webhook_secret: str = "dev-webhook-secret"
 
-    # Bu skorun altındaki adaylar eşleşme olarak kaydedilmez.
+    # Bu skorun altındaki adaylar hiç kaydedilmez.
     match_min_score: float = 0.50
+    # Bu skor ve üstü otomatik eşleşir: iki tarafa anonim sohbet açılır. Altındakiler yalnız
+    # yönetici panelinde "aday" olarak görünür. Kullanıcı hiçbir zaman skor görmez.
+    auto_match_score: float = 0.70
     max_items_per_day: int = 10
-    max_claims_per_day: int = 5
+    # Yönetici hesabı açılışta yoksa oluşturulur (giriş: "admin").
+    admin_password: str = "admin"
 
     @property
     def webhook_url_list(self) -> list[str]:

@@ -24,6 +24,8 @@ services:
       SEED_DEMO: "true"
       WEBHOOK_URLS: ${WEBHOOK_URLS:-}
       WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      AUTO_MATCH_SCORE: ${AUTO_MATCH_SCORE:-0.70}
       UPLOAD_DIR: /data/uploads
     volumes:
       - uploads:/data/uploads

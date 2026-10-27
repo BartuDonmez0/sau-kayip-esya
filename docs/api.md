@@ -16,10 +16,10 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 |---|---|
 | `POST /uploads` | multipart `file`. Döner: `{upload_id, suggestion{category,title,color,brand,description}, private_info_found, source}`. `source`: `deepseek` ya da `local` |
 | `POST /items` | `{kind, category, title, description, color?, brand?, location_name?, lat?, lng?, event_date, upload_id?, secret_details}`. Eşleştirme arka planda başlar |
-| `GET /items/mine` | Kendi ilanların + `match_count`, `best_score` |
+| `GET /items/mine` | Kendi ilanların + `match_count` (kurulmuş eşleşme sayısı; skor yok) |
 | `DELETE /items/{id}` | İlanı kapatır (`closed`), silmez |
 | `GET /items/{id}/photo` | Sahibi ya da onaylı eşleşmedeki karşı taraf |
-| `GET /items/{id}/matches` | Kayıp ilanında öneriler; bulunan ilanında yalnız talepler |
+| `GET /items/{id}/matches` | İlanın kurulmuş eşleşmeleri (chatting/approved/returned) |
 
 `category`: `cuzdan, anahtar, telefon, kimlik_kart, kitap_defter, canta, elektronik, gozluk, kiyafet, taki_saat, diger`
 `color`: `siyah, beyaz, gri, kahverengi, bej, kirmizi, turuncu, sari, yesil, mavi, lacivert, mor, pembe, gumus, altin, cok_renkli`
@@ -28,9 +28,7 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 | Uç | Kim | Durum geçişi |
 |---|---|---|
 | `GET /matches/{id}` | iki taraf | Yanıt role göre süzülür (`role`: owner/finder) |
-| `POST /matches/{id}/request` `{message(≥5)}` | iki taraf | suggested → requested (sohbet isteği; günde 5) |
-| `POST /matches/{id}/accept` | isteği almayan taraf | requested → chatting |
-| `POST /matches/{id}/reject` | iki taraf | suggested/requested/chatting → rejected |
+| `POST /matches/{id}/reject` | iki taraf | chatting → rejected ("Benim değil") |
 | `POST /matches/{id}/approve` | bulan | chatting → approved; aynı eşyanın diğer açık eşleşmeleri rejected |
 | `POST /matches/{id}/returned` | iki taraf | approved → returned; iki ilan da returned |
 | `GET /matches/{id}/messages` | iki taraf | `[{id, mine, sender, body, created_at, read}]`; gelenleri okundu işaretler |
@@ -40,24 +38,37 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 ## Canlı kanal
 `ws://<ip>:18380/ws?token=<jwt>` (web: `/api/ws`). Sunucu JSON iter:
 ```json
-{"type": "match", "event": "chat.requested", "match_id": 1, "status": "requested", "title": "...", "by_me": false}
+{"type": "match", "event": "match.created", "match_id": 1, "status": "chatting", "title": "...", "by_me": false}
 {"type": "message", "match_id": 1, "message": {"id": 4, "mine": false, "sender": "Bulan kişi", "body": "...", "created_at": "...", "read": false}}
 {"type": "read", "match_id": 1, "ids": [4]}
 ```
 İstemci ara sıra `ping` metni yollar; içerik önemsiz.
 
-`MatchOut` alanları: `status, score, percent, reasons[], role, my_item_id, other{...}, claim_message (isteğin ilk mesajı), requested_by, contact, message_count, can_message, other_online`.
+`MatchOut` alanları: `status, role, my_item_id, other{...}, contact, message_count, can_message, other_online`. **Skor, yüzde ve gerekçe kullanıcı API'sinde yok.**
+
+Eşleşmeyi sistem kurar: skor ≥ `AUTO_MATCH_SCORE` (0.70) ise eşleşme doğrudan `chatting` olarak açılır; istek/kabul adımı yok.
 `other.description`, `other.has_photo`, `contact` sahibe yalnız onaydan sonra dolu gelir.
+
+## Yönetici (`is_admin`, aksi 403)
+Giriş: `admin` / `ADMIN_PASSWORD` (varsayılan `admin`). Yönetici `/items` ve `/matches` uçlarını kullanamaz (403).
+| Uç | Döner |
+|---|---|
+| `GET /admin/stats` | `{users, lost_open, found_open, items_total, matches{durum: sayı}, messages, auto_match_percent}` |
+| `GET /admin/users` | Kullanıcılar + kayıp/bulunan ilan sayısı |
+| `GET /admin/users/{id}/items` | Kullanıcının ilanları (gizli bilgi dahil) |
+| `GET /admin/items` | Tüm ilanlar |
+| `GET /admin/matches` | Tüm eşleşmeler, adaylar dahil: `{score, percent, auto, parts{bileşen: 0-1}, reasons, lost, found, message_count, last_message_at}` |
+| `GET /admin/matches/{id}/messages` | Sohbetin tamamı, gönderen adı ve rolüyle |
 
 ## Webhook olayları
 `WEBHOOK_URLS` (virgülle) adreslerine `POST`, başlıklar: `X-Kayip-Event`, `X-Kayip-Signature: sha256=<HMAC(WEBHOOK_SECRET, gövde)>`.
 ```json
-{"event": "chat.requested", "at": "2026-10-27T16:25:35Z",
- "data": {"match_id": 1, "status": "requested", "score_percent": 99,
+{"event": "match.created", "at": "2026-10-27T16:25:35Z",
+ "data": {"match_id": 1, "status": "chatting", "score_percent": 99,
           "lost_item": {"id": 5, "title": "...", "category": "cuzdan"},
           "found_item": {"id": 1, "title": "...", "category": "cuzdan"}}}
 ```
-Olaylar: `match.created`, `chat.requested`, `chat.accepted`, `chat.rejected`, `match.approved`, `match.returned`, `message.created` (`data.message_id`, `data.from`: owner|finder; metin yok).
+Olaylar: `match.created` (otomatik eşleşme, sohbet açıldı), `chat.rejected`, `match.approved`, `match.returned`, `message.created` (`data.message_id`, `data.from`: owner|finder; metin yok).
 
 Alıcıda doğrulama (Python):
 ```python

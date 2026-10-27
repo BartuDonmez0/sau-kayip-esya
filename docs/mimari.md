@@ -25,11 +25,10 @@
 | `web` | `mobile/Dockerfile` | `${BIND_IP}:18300` | `expo export --platform web` + nginx; `EXPO_PUBLIC_API_URL=/api` |
 
 ## Veri modeli (`backend/app/models.py`)
-- **User**: e-posta (yalnız `ALLOWED_EMAIL_DOMAINS`), bcrypt şifre, ad, telefon.
+- **User**: e-posta (yalnız `ALLOWED_EMAIL_DOMAINS`), bcrypt şifre, ad, telefon, `is_admin` (yönetici yalnız izler, ilan vermez).
 - **Upload**: form gönderilmeden önce yüklenen fotoğraf + analiz sonucu (OCR metni dahil). İstemciye yalnız kişisel bilgi içermeyen öneri döner.
 - **Item**: `kind` lost|found, `status` open|matched|returned|closed, kategori, başlık, açıklama, renk, marka, yer (ad ve/veya lat/lng), tarih, fotoğraf yolu, `secret_details` (kullanıcının yazdığı gizli bilgi), `identifiers` (JSONB: `w:isim`, `d:YYYYAAGG`, `n:numara`), `embedding vector(384)` + HNSW indeksi.
-- **Match**: lost↔found çifti, skor, `breakdown` (bileşenler + gerekçeler), `status` suggested → requested → chatting → approved → returned (ya da rejected), isteğin ilk mesajı (`claim_message`).
-- **Match.requested_by**: isteği kimin gönderdiği (owner|finder).
+- **Match**: lost↔found çifti, skor, `breakdown` (bileşenler + gerekçeler; yalnız yönetici görür), `status`: skor ≥ 0.70 ise doğrudan `chatting`, değilse `suggested` (aday) → `approved` → `returned` ya da `rejected`. `requested_by`/`claim_message` eski istek akışından kalma, kullanılmıyor.
 - **Message**: eşleşme içi yazışma, `read_at` (okundu bilgisi).
 
 ## İstek akışları
@@ -39,7 +38,9 @@
 
 **Eşleştirme**: [eslestirme.md](eslestirme.md).
 
-**Sohbet ve teslim**: taraflardan biri `request` (ilk mesaj; sahip eşyanın kendisine ait olduğunu gösteren ayrıntı yazar) → karşı taraf `accept` ya da `reject` → sohbet (WebSocket ile canlı, okundu bilgisi) → bulan kişi `approve` (aynı eşyanın diğer açık eşleşmeleri kapanır, fotoğraf ve iletişim açılır) → `returned`.
+**Sohbet ve teslim**: sistem eşiği geçen çifti kendisi eşleştirir ve anonim sohbeti açar (istek/kabul yok) → taraflar konuşur (WebSocket ile canlı, okundu bilgisi) → bulan kişi `approve` (aynı eşyanın diğer açık eşleşmeleri kapanır, fotoğraf ve iletişim açılır) → `returned`. İki taraf da `reject` ile sohbeti kapatabilir ("Benim değil").
+
+**Yönetici** (`routers/admin.py`): tüm kullanıcılar, ilanlar (gizli bilgi dahil), eşleşmeler (skor + bileşenler, adaylar dahil) ve sohbet dökümleri; salt okunur. Mobilde `app/admin/` sekmeleri.
 
 **Canlı kanal** (`realtime.py`): her istemci `/ws?token=` ile bağlanır; uç noktalar durum değişince ve mesajda `hub.publish` ile iki tarafa olay iter. Senkron uçlar thread havuzunda çalıştığı için gönderim `run_coroutine_threadsafe` ile olay döngüsüne bırakılır. nginx `/api/ws`'yi Upgrade başlıklarıyla geçirir.
 

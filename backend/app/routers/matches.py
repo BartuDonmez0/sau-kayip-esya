@@ -20,8 +20,8 @@ from ..config import settings
 from ..db import get_db
 from ..models import Item, Match, Message, User
 from ..realtime import hub
-from ..schemas import ChatSummary, ClaimIn, Contact, CounterpartItem, MatchOut, MessageIn, MessageOut
-from ..security import current_user, user_id_from_token
+from ..schemas import ChatSummary, Contact, CounterpartItem, MatchOut, MessageIn, MessageOut
+from ..security import current_member, user_id_from_token
 from ..webhooks import emit, match_payload
 
 router = APIRouter(tags=["matches"])
@@ -29,6 +29,7 @@ router = APIRouter(tags=["matches"])
 REVEALED = ("approved", "returned")
 CHAT_OPEN = ("chatting", "approved")
 OPEN = ("suggested", "requested", "chatting")
+SHOWN = ("chatting", "approved", "returned")  # kullanıcı yalnız bunları görür; aday ve ret gizli
 
 
 def role_of(m: Match, user_id: int) -> str:
@@ -48,19 +49,16 @@ def match_out(m: Match, user: User, db: Session | None = None) -> MatchOut:
         counterpart.has_photo = other.photo_path is not None
     if role == "finder":
         # Bulan kişi elindeki eşyayı doğrulayabilmek için kayıp ilanını görür;
-        # sahibin gizli bilgileri yalnız istek/sohbet başladıktan sonra açılır.
+        # sahibin gizli bilgileri yalnız eşleşme kurulduktan (sohbet açıldıktan) sonra görünür.
         counterpart.description = other.description
-        if m.status != "suggested":
+        if m.status in SHOWN:
             counterpart.secret_details = other.secret_details
     contact = None
     if revealed:
         u = other.owner
         contact = Contact(full_name=u.full_name, email=u.email, phone=u.phone)
     return MatchOut(
-        id=m.id, status=m.status, score=m.score, percent=round(m.score * 100),
-        reasons=m.breakdown.get("reasons", []), role=role, my_item_id=mine.id,
-        other=counterpart, claim_message=m.claim_message, requested_by=m.requested_by,
-        contact=contact,
+        id=m.id, status=m.status, role=role, my_item_id=mine.id, other=counterpart, contact=contact,
         can_message=m.status in CHAT_OPEN,
         message_count=db.scalar(select(func.count()).select_from(Message).where(Message.match_id == m.id)) if db else 0,
         other_online=hub.online(other.owner_id),
@@ -79,64 +77,31 @@ def notify(m: Match, event: str, actor_id: int | None = None) -> None:
 
 def _get(db: Session, match_id: int, user: User) -> Match:
     m = db.get(Match, match_id)
-    if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id):
+    if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id) or m.status not in SHOWN + ("rejected",):
         raise HTTPException(404, "Eşleşme bulunamadı")
     return m
 
 
 @router.get("/items/{item_id}/matches", response_model=list[MatchOut])
-def item_matches(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def item_matches(item_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
     item = db.get(Item, item_id)
     if item is None or item.owner_id != user.id:
         raise HTTPException(404, "İlan bulunamadı")
     q = select(Match).where(or_(Match.lost_item_id == item_id, Match.found_item_id == item_id),
-                            Match.status != "rejected")
-    return [match_out(m, user, db) for m in db.scalars(q.order_by(Match.score.desc()))]
+                            Match.status.in_(SHOWN))
+    return [match_out(m, user, db) for m in db.scalars(q.order_by(Match.created_at.desc()))]
 
 
 @router.get("/matches/{match_id}", response_model=MatchOut)
-def get_match(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_match(match_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
     return match_out(_get(db, match_id, user), user, db)
 
 
-@router.post("/matches/{match_id}/request", response_model=MatchOut)
-def request_chat(match_id: int, body: ClaimIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    m = _get(db, match_id, user)
-    if m.status != "suggested":
-        raise HTTPException(409, "Bu eşleşme için zaten istek var")
-    day_ago = datetime.now(timezone.utc) - timedelta(days=1)
-    my_items = select(Item.id).where(Item.owner_id == user.id)
-    recent = db.scalar(select(func.count()).select_from(Match).where(
-        Match.claimed_at >= day_ago,
-        or_(and_(Match.requested_by == "owner", Match.lost_item_id.in_(my_items)),
-            and_(Match.requested_by == "finder", Match.found_item_id.in_(my_items)))))
-    if recent >= settings.max_claims_per_day:
-        raise HTTPException(429, "Günlük istek sınırına ulaştın")
-    m.status, m.requested_by = "requested", role_of(m, user.id)
-    m.claim_message, m.claimed_at = body.message.strip(), datetime.now(timezone.utc)
-    db.commit()
-    notify(m, "chat.requested", user.id)
-    return match_out(m, user, db)
-
-
-@router.post("/matches/{match_id}/accept", response_model=MatchOut)
-def accept_chat(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    m = _get(db, match_id, user)
-    if m.status != "requested":
-        raise HTTPException(409, "Bekleyen sohbet isteği yok")
-    if role_of(m, user.id) == m.requested_by:
-        raise HTTPException(403, "İsteği karşı taraf kabul etmeli")
-    m.status = "chatting"
-    db.commit()
-    notify(m, "chat.accepted", user.id)
-    return match_out(m, user, db)
-
-
 @router.post("/matches/{match_id}/reject", response_model=MatchOut)
-def reject(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def reject(match_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
     m = _get(db, match_id, user)
-    if m.status not in OPEN:
-        raise HTTPException(409, "Bu eşleşme reddedilemez")
+    if m.status != "chatting":
+        raise HTTPException(409, "Bu eşleşme artık kapatılamaz")
     m.status = "rejected"
     db.commit()
     notify(m, "chat.rejected", user.id)
@@ -144,12 +109,12 @@ def reject(match_id: int, user: User = Depends(current_user), db: Session = Depe
 
 
 @router.post("/matches/{match_id}/approve", response_model=MatchOut)
-def approve(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def approve(match_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
     m = _get(db, match_id, user)
     if m.found_item.owner_id != user.id:
         raise HTTPException(403, "Teslimi yalnız bulan kişi onaylar")
     if m.status != "chatting":
-        raise HTTPException(409, "Önce sohbet başlamalı")
+        raise HTTPException(409, "Bu eşleşme onaylanamaz")
     m.status = "approved"
     m.lost_item.status = m.found_item.status = "matched"
     # Aynı eşya için açık kalan diğer eşleşmeler kapanır.
@@ -164,7 +129,7 @@ def approve(match_id: int, user: User = Depends(current_user), db: Session = Dep
 
 
 @router.post("/matches/{match_id}/returned", response_model=MatchOut)
-def returned(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def returned(match_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
     m = _get(db, match_id, user)
     if m.status != "approved":
         raise HTTPException(409, "Önce teslim onaylanmalı")
@@ -188,7 +153,7 @@ def _message_out(m: Match, msg: Message, viewer_id: int) -> MessageOut:
 
 
 @router.get("/matches/{match_id}/messages", response_model=list[MessageOut])
-def list_messages(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def list_messages(match_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
     m = _get(db, match_id, user)
     rows = db.scalars(select(Message).where(Message.match_id == m.id).order_by(Message.created_at)).all()
     # Okuyan kişiye gelen mesajlar okundu sayılır; gönderen tarafa ✓✓ olarak canlı bildirilir.
@@ -204,12 +169,12 @@ def list_messages(match_id: int, user: User = Depends(current_user), db: Session
 
 
 @router.get("/chats", response_model=list[ChatSummary])
-def chats(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """WhatsApp tarzı sohbet listesi: istek gönderilmiş ya da sohbeti açık eşleşmeler, en yeni üstte."""
+def chats(user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """WhatsApp tarzı sohbet listesi: sistemin kurduğu eşleşmeler, en yeni üstte."""
     my_items = select(Item.id).where(Item.owner_id == user.id)
     rows = db.scalars(select(Match).where(
         or_(Match.lost_item_id.in_(my_items), Match.found_item_id.in_(my_items)),
-        Match.status.in_(["requested", "chatting", "approved", "returned"]))).all()
+        Match.status.in_(SHOWN))).all()
     out = []
     for m in rows:
         role = role_of(m, user.id)
@@ -219,20 +184,20 @@ def chats(user: User = Depends(current_user), db: Session = Depends(get_db)):
             Message.match_id == m.id, Message.sender_id != user.id, Message.read_at.is_(None)))
         out.append(ChatSummary(
             match_id=m.id, status=m.status, role=role, title=other.title, category=other.category,
-            name=_sender_label(m, other.owner_id), percent=round(m.score * 100),
-            last_message=last.body if last else m.claim_message,
-            last_at=last.created_at if last else m.claimed_at,
-            unread=unread, pending_my_answer=m.status == "requested" and m.requested_by != role,
+            name=_sender_label(m, other.owner_id),
+            last_message=last.body if last else None,
+            last_at=last.created_at if last else m.created_at,
+            unread=unread,
             other_online=hub.online(other.owner_id),
         ))
     return sorted(out, key=lambda c: c.last_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
 
 
 @router.post("/matches/{match_id}/messages", response_model=MessageOut)
-def send_message(match_id: int, body: MessageIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def send_message(match_id: int, body: MessageIn, user: User = Depends(current_member), db: Session = Depends(get_db)):
     m = _get(db, match_id, user)
     if m.status not in CHAT_OPEN:
-        raise HTTPException(409, "Sohbet, istek kabul edilince açılır")
+        raise HTTPException(409, "Bu sohbet kapandı")
     minute_ago = datetime.now(timezone.utc) - timedelta(minutes=1)
     recent = db.scalar(select(func.count()).select_from(Message).where(
         Message.sender_id == user.id, Message.created_at >= minute_ago))
