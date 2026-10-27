@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,16 +31,28 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
     return TokenOut(token=create_token(user.id), user=user_out(user))
 
 
-@router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, db: Session = Depends(get_db)):
-    email = body.email.lower()
+def authenticate(db: Session, email: str, password: str) -> User:
+    email = email.lower().strip()
     login_limiter.check(email)
     user = db.scalar(select(User).where(User.email == email))
-    if user is None or not verify_password(body.password, user.password_hash):
+    if user is None or not verify_password(password, user.password_hash):
         login_limiter.fail(email)
         raise HTTPException(401, "E-posta veya şifre hatalı")
     login_limiter.reset(email)
+    return user
+
+
+@router.post("/login", response_model=TokenOut)
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    user = authenticate(db, body.email, body.password)
     return TokenOut(token=create_token(user.id), user=user_out(user))
+
+
+@router.post("/token", include_in_schema=False)
+def token(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    """Swagger "Authorize" formu: username alanına e-posta yazılır."""
+    user = authenticate(db, form.username, form.password)
+    return {"access_token": create_token(user.id), "token_type": "bearer"}
 
 
 @router.get("/me", response_model=UserOut)

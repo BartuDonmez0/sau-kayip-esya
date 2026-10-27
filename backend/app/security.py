@@ -5,14 +5,16 @@ from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db
 from .models import User
 
-bearer = HTTPBearer(auto_error=False)
+# Mobil uygulama "Authorization: Bearer <token>" gönderir; OAuth2 şeması aynı başlığı okur ve
+# Swagger'da (/docs) e-posta + şifreyle "Authorize" formunu açar.
+oauth2 = OAuth2PasswordBearer(tokenUrl="auth/token", auto_error=False)
 
 
 def hash_password(password: str) -> str:
@@ -29,13 +31,13 @@ def create_token(user_id: int) -> str:
 
 
 def current_user(
-    creds: HTTPAuthorizationCredentials | None = Depends(bearer),
+    token: str | None = Depends(oauth2),
     db: Session = Depends(get_db),
 ) -> User:
-    if creds is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Giriş gerekli")
+    if token is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Giriş gerekli", headers={"WWW-Authenticate": "Bearer"})
     try:
-        payload = jwt.decode(creds.credentials, settings.jwt_secret, algorithms=["HS256"])
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Oturum geçersiz")
     user = db.get(User, int(payload["sub"]))
