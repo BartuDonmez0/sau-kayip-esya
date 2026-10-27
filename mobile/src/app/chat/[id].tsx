@@ -3,10 +3,10 @@ import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'r
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackIcon, SealIcon } from '@/components/icons';
+import { BackIcon, HandIcon, LensIcon, SealIcon } from '@/components/icons';
 import { caps } from '@/components/ui';
 import { api, ChatMessage, Match } from '@/lib/api';
-import { fonts, space } from '@/lib/constants';
+import { CATEGORIES, fonts, space } from '@/lib/constants';
 import { useLive, useLiveState } from '@/lib/live';
 import { confirmAction, notify } from '@/lib/notify';
 import { useTheme } from '@/lib/theme';
@@ -96,43 +96,46 @@ export default function ChatScreen() {
     }
   }
 
-  if (!m) return <View style={{ flex: 1, backgroundColor: t.bg }}><Stack.Screen options={{ headerShown: false }} /></View>;
+  if (!m) return <View style={{ flex: 1, backgroundColor: t.chatBg }}><Stack.Screen options={{ headerShown: false }} /></View>;
 
   const owner = m.role === 'owner';
   const otherLabel = m.contact?.full_name ?? (owner ? 'Bulan kişi' : 'Eşya sahibi');
   const accent = owner ? t.found : t.lost; // karşı tarafın rengi
   const accentSoft = owner ? t.foundSoft : t.lostSoft;
+  const openInfo = () => router.push({ pathname: '/match/[id]', params: { id: String(m.id) } });
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.chatBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ headerShown: false }} />
 
       {/* Üst çubuk: karşı taraf, çevrimiçi durumu, eşleşen ilan */}
       <View style={{ backgroundColor: t.card, borderBottomWidth: 1, borderColor: t.rule, paddingTop: insets.top + 6,
         paddingBottom: 10, paddingHorizontal: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/sohbet'))} hitSlop={8}
-          accessibilityLabel="Geri" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          accessibilityLabel="Geri" style={{ width: 36, height: 40, alignItems: 'center', justifyContent: 'center' }}>
           <BackIcon color={t.ink} />
         </Pressable>
-        <View>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 17, color: accent }}>{otherLabel.charAt(0).toLocaleUpperCase('tr')}</Text>
-          </View>
-          {m.other_online ? (
+        <Pressable onPress={openInfo} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <View>
+            <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+              {owner ? <HandIcon color={accent} size={22} /> : <LensIcon color={accent} size={22} />}
+            </View>
             <View style={{ position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6,
-              backgroundColor: t.found, borderWidth: 2, borderColor: t.card }} />
-          ) : null}
-        </View>
-        <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => router.push({ pathname: '/match/[id]', params: { id: String(m.id) } })}>
-          <Text numberOfLines={1} style={{ fontFamily: fonts.semi, fontSize: 16, color: t.ink }}>{otherLabel}</Text>
-          <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12.5, color: m.other_online ? t.foundInk : t.soft }}>
-            {m.other_online ? 'çevrimiçi' : 'çevrimdışı'} · {m.other.title}
-          </Text>
+              backgroundColor: m.other_online ? t.found : t.rule, borderWidth: 2, borderColor: t.card }} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.semi, fontSize: 16.5, color: t.ink }}>{otherLabel}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12.5, color: m.other_online ? t.foundInk : t.soft }}>
+              {m.other_online ? 'çevrimiçi' : 'çevrimdışı'}
+            </Text>
+          </View>
         </Pressable>
-        <Pressable onPress={() => router.push({ pathname: '/match/[id]', params: { id: String(m.id) } })} hitSlop={8}
-          accessibilityLabel="Eşleşme bilgisi" style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: t.rule,
-            alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: t.ink }}>i</Text>
+        <Pressable onPress={openInfo} accessibilityLabel="Eşleşme bilgisi" style={({ pressed }) => ({
+          maxWidth: 130, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 32, borderRadius: 16,
+          backgroundColor: t.bg, borderWidth: 1, borderColor: t.rule, opacity: pressed ? 0.7 : 1,
+        })}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: accent }} />
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.semi, fontSize: 12, color: t.ink }}>{m.other.title}</Text>
         </Pressable>
       </View>
       {!connected ? (
@@ -142,20 +145,21 @@ export default function ChatScreen() {
       ) : null}
 
       {/* Mesajlar */}
-      <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={{ padding: space.md, gap: 6, maxWidth: 640, width: '100%', alignSelf: 'center' }}
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
-        <Intro owner={owner} title={m.other.title} />
+      <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: space.md, paddingBottom: space.lg, gap: 4, maxWidth: 640, width: '100%', alignSelf: 'center' }}
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+        <Intro owner={owner} title={m.other.title} category={CATEGORIES[m.other.category] ?? ''} status={m.status} />
 
         {/* Bulan kişi doğrulama için sahibin gizli bilgisini görür; sahibin kendisi görmez. */}
         {!owner && m.other.secret_details ? (
-          <View style={{ backgroundColor: t.seal, borderRadius: 14, padding: space.md, gap: 6, marginVertical: 4 }}>
+          <View style={{ backgroundColor: t.seal, borderRadius: 16, padding: 14, gap: 8, marginTop: space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <SealIcon color={t.onSeal} size={13} />
-              <Text style={{ fontFamily: fonts.semi, fontSize: 11, letterSpacing: 1.2, color: t.onSeal }}>{caps('Sahibinin gizli bilgisi · yalnız sen görürsün')}</Text>
+              <Text style={{ fontFamily: fonts.semi, fontSize: 10.5, letterSpacing: 1.2, color: '#AEB8CC' }}>{caps('Sahibinin gizli bilgisi · yalnız sen')}</Text>
             </View>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 14.5, lineHeight: 20, color: t.onSeal }}>{m.other.secret_details}</Text>
-            <Text style={{ fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: '#AEB8CC' }}>
-              Elindeki eşyayla karşılaştır. Söylemeden sor: "İçinde ne vardı?"
+            <Text style={{ fontFamily: fonts.semi, fontSize: 15.5, lineHeight: 22, color: t.onSeal }}>{m.other.secret_details}</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, color: '#AEB8CC' }}>
+              💡 Söyleme, sor: “İçinde ne vardı?” Cevap bununla uyuşuyorsa teslimi onayla.
             </Text>
           </View>
         ) : null}
@@ -172,88 +176,119 @@ export default function ChatScreen() {
           );
         })}
 
-        {m.status === 'chatting' && !owner ? (
-          <ActionCard icon="🤝" title="Eşya bu kişiye mi ait?"
-            text="Emin olunca teslimi onayla. Adınız ve iletişim bilgileriniz karşılıklı açılır.">
-            <SmallButton title="Benim değil, kapat" ghost color={t.danger} disabled={busy}
-              onPress={() => confirmAction('Sohbeti kapat', 'Bu eşleşme kapanacak, ilanın aramaya devam eder.', 'Kapat', () => act(() => api.reject(matchId)))} />
-            <SmallButton title="Teslimi onayla" color={t.found} disabled={busy} onPress={() => act(() => api.approve(matchId))} />
-          </ActionCard>
-        ) : null}
-        {m.status === 'chatting' && owner ? (
-          <SystemNote>Bulan kişi eşyanın sana ait olduğunu onaylayınca iletişim bilgileri açılır.</SystemNote>
-        ) : null}
-
         {m.contact ? (
-          <ActionCard icon="✅" title={`Teslim onaylandı · ${m.contact.full_name}`}
-            text={m.status === 'approved' ? 'Buluşup eşyayı teslim edin, sonra aşağıdan işaretleyin.' : 'Eşya sahibine ulaştı.'}>
-            <SmallButton title="E-posta" ghost color={t.accent} onPress={() => Linking.openURL(`mailto:${m.contact!.email}`)} />
-            {m.contact.phone ? <SmallButton title="Ara" ghost color={t.accent} onPress={() => Linking.openURL(`tel:${m.contact!.phone}`)} /> : null}
-            {m.status === 'approved' ? (
-              <SmallButton title={owner ? 'Teslim aldım' : 'Teslim ettim'} color={t.found} disabled={busy}
-                onPress={() => act(() => api.returned(matchId))} />
-            ) : null}
-          </ActionCard>
+          <View style={{ backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.found, padding: 14, gap: 10, marginTop: space.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.foundSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 18 }}>{m.status === 'returned' ? '🎉' : '✅'}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: fonts.semi, fontSize: 15, color: t.ink }}>{m.contact.full_name}</Text>
+                <Text style={{ fontFamily: fonts.body, fontSize: 13, color: t.soft }}>
+                  {m.status === 'returned' ? 'Eşya sahibine ulaştı.' : 'Teslim onaylandı. Buluşup eşyayı teslim edin.'}
+                </Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+              <Pill title="✉️  E-posta" color={t.accent} ghost onPress={() => Linking.openURL(`mailto:${m.contact!.email}`)} />
+              {m.contact.phone ? <Pill title="📞  Ara" color={t.accent} ghost onPress={() => Linking.openURL(`tel:${m.contact!.phone}`)} /> : null}
+            </View>
+          </View>
         ) : null}
-        {m.status === 'returned' ? <SystemNote>Eşya sahibine teslim edildi 🎉</SystemNote> : null}
-        {m.status === 'rejected' ? <SystemNote>Bu sohbet kapatıldı.</SystemNote> : null}
+        {m.status === 'rejected' ? <SystemNote>Bu sohbet kapatıldı. İlanın aramaya devam ediyor.</SystemNote> : null}
       </ScrollView>
 
-      {/* Hazır cevaplar: henüz kimse yazmadıysa */}
-      {m.can_message && messages.length === 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.md, paddingBottom: 4 }} style={{ flexGrow: 0 }}>
-          {QUICK[m.role].map((q) => (
-            <Pressable key={q} onPress={() => send(q)} style={({ pressed }) => ({
-              paddingHorizontal: 14, height: 36, borderRadius: 18, borderWidth: 1, borderColor: t.rule, backgroundColor: t.card,
-              justifyContent: 'center', opacity: pressed ? 0.7 : 1,
-            })}>
-              <Text style={{ fontFamily: fonts.medium, fontSize: 13.5, color: t.ink }}>{q}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : null}
+      {/* Alt bölüm: durum çubuğu, hazır cevaplar, yazma kutusu */}
+      <View style={{ backgroundColor: t.card, borderTopWidth: 1, borderColor: t.rule, paddingBottom: insets.bottom + space.sm }}>
+        {m.status === 'chatting' && !owner ? (
+          <DockBar text="Eşya bu kişiye mi ait?">
+            <Pill title="Değil" color={t.danger} ghost disabled={busy}
+              onPress={() => confirmAction('Sohbeti kapat', 'Bu eşleşme kapanacak, ilanın aramaya devam eder.', 'Kapat', () => act(() => api.reject(matchId)))} />
+            <Pill title="Teslimi onayla" color={t.found} disabled={busy} onPress={() => act(() => api.approve(matchId))} />
+          </DockBar>
+        ) : null}
+        {m.status === 'chatting' && owner ? (
+          <DockBar text="🔒 Bulan kişi onaylayınca iletişim bilgileri açılır." />
+        ) : null}
+        {m.status === 'approved' ? (
+          <DockBar text={owner ? 'Eşyanı aldın mı?' : 'Eşyayı teslim ettin mi?'}>
+            <Pill title={owner ? 'Teslim aldım' : 'Teslim ettim'} color={t.found} disabled={busy} onPress={() => act(() => api.returned(matchId))} />
+          </DockBar>
+        ) : null}
 
-      {/* Yazma çubuğu */}
-      {m.can_message ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.sm, paddingTop: space.sm,
-          paddingBottom: insets.bottom + space.sm }}>
-          <TextInput value={draft} onChangeText={setDraft} placeholder="Mesaj yaz" placeholderTextColor={t.placeholder} multiline maxLength={1000}
-            onKeyPress={(e: any) => {
-              // Web'de Enter gönderir, Shift+Enter alt satır.
-              if (Platform.OS === 'web' && e.nativeEvent.key === 'Enter' && !e.nativeEvent.shiftKey) {
-                e.preventDefault?.();
-                send();
-              }
-            }}
-            style={{ flex: 1, minHeight: 46, maxHeight: 120, backgroundColor: t.card, borderRadius: 23, borderWidth: 1, borderColor: t.rule,
-              paddingHorizontal: space.lg, paddingTop: 12, paddingBottom: 12, fontFamily: fonts.body, fontSize: 16, color: t.ink }} />
-          <Pressable onPress={() => send()} disabled={!draft.trim()} accessibilityLabel="Gönder" style={({ pressed }) => ({
-            width: 46, height: 46, borderRadius: 23, backgroundColor: t.found, alignItems: 'center', justifyContent: 'center',
-            opacity: !draft.trim() ? 0.45 : pressed ? 0.8 : 1,
-          })}>
-            <Text style={{ color: '#FFFFFF', fontSize: 19, marginLeft: 3 }}>➤</Text>
-          </Pressable>
-        </View>
-      ) : <View style={{ height: insets.bottom + space.sm }} />}
+        {m.can_message && messages.length === 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: space.md, paddingTop: space.sm }}>
+            {QUICK[m.role].map((q) => (
+              <Pressable key={q} onPress={() => send(q)} style={({ pressed }) => ({
+                paddingHorizontal: 12, height: 32, borderRadius: 16, borderWidth: 1, borderColor: t.rule, backgroundColor: t.bg,
+                justifyContent: 'center', opacity: pressed ? 0.7 : 1,
+              })}>
+                <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: t.ink }}>{q}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {m.can_message ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.sm, paddingTop: space.sm }}>
+            <TextInput value={draft} onChangeText={setDraft} placeholder="Mesaj yaz…" placeholderTextColor={t.placeholder}
+              multiline numberOfLines={1} maxLength={1000}
+              onKeyPress={(e: any) => {
+                // Web'de Enter gönderir, Shift+Enter alt satır.
+                if (Platform.OS === 'web' && e.nativeEvent.key === 'Enter' && !e.nativeEvent.shiftKey) {
+                  e.preventDefault?.();
+                  send();
+                }
+              }}
+              style={{ flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: t.bg, borderRadius: 22, borderWidth: 1, borderColor: t.rule,
+                paddingHorizontal: space.lg, paddingTop: 11, paddingBottom: 11, fontFamily: fonts.body, fontSize: 15.5, color: t.ink }} />
+            <Pressable onPress={() => send()} disabled={!draft.trim()} accessibilityLabel="Gönder" style={({ pressed }) => ({
+              width: 44, height: 44, borderRadius: 22, backgroundColor: draft.trim() ? t.found : t.rule,
+              alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
+            })}>
+              <Text style={{ color: '#FFFFFF', fontSize: 18, marginLeft: 3 }}>➤</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
-/** Sohbetin başındaki açıklama kartı: neden buradasın, ne yapmalısın. */
-function Intro({ owner, title }: { owner: boolean; title: string }) {
+const STEPS = ['Konuş', 'Doğrula', 'Teslim et'];
+const STEP_OF: Record<string, number> = { chatting: 0, approved: 2, returned: 3 };
+
+/** Sohbetin başındaki kart: neden buradasın, sıradaki adım ne. */
+function Intro({ owner, title, category, status }: { owner: boolean; title: string; category: string; status: string }) {
   const { t } = useTheme();
+  const step = STEP_OF[status] ?? 0;
   return (
-    <View style={{ alignItems: 'center', gap: 6, paddingVertical: space.md, paddingHorizontal: space.lg }}>
-      <Text style={{ fontSize: 28 }}>{owner ? '🔎' : '🙌'}</Text>
-      <Text style={{ fontFamily: fonts.semi, fontSize: 16, color: t.ink, textAlign: 'center' }}>
-        {owner ? 'Eşyan bulunmuş olabilir!' : 'Eşyanın sahibi bulunmuş olabilir!'}
-      </Text>
-      <Text style={{ fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: t.soft, textAlign: 'center' }}>
-        Sistem “{title}” ilanıyla sizi eşleştirdi. Kimlikleriniz gizli; {owner
-          ? 'eşyanın sana ait olduğunu gösteren ayrıntıları anlat.'
-          : 'eşyanın ona ait olduğundan emin olmak için soru sor.'}
-      </Text>
+    <View style={{ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.rule, padding: space.lg, gap: 12, alignItems: 'center' }}>
+      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: owner ? t.foundSoft : t.lostSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 26 }}>{owner ? '🔎' : '🙌'}</Text>
+      </View>
+      <View style={{ gap: 4, alignItems: 'center' }}>
+        <Text style={{ fontFamily: fonts.semi, fontSize: 17, color: t.ink, textAlign: 'center' }}>
+          {owner ? 'Eşyan bulunmuş olabilir!' : 'Sahibi bulunmuş olabilir!'}
+        </Text>
+        <Text style={{ fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: t.soft, textAlign: 'center' }}>
+          Sistem seni <Text style={{ fontFamily: fonts.semi, color: t.ink }}>{title}</Text>{category ? ` (${category.toLocaleLowerCase('tr')})` : ''} ilanıyla eşleştirdi.
+          {' '}Kimlikleriniz teslim onayına kadar gizli.
+        </Text>
+      </View>
+      {/* Üç adım */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {STEPS.map((s, i) => (
+          <Fragment key={s}>
+            {i ? <View style={{ width: 14, height: 1.5, backgroundColor: i <= step ? t.found : t.rule }} /> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 26, borderRadius: 13,
+              backgroundColor: i <= step ? t.foundSoft : t.bg }}>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: i <= step ? t.foundInk : t.soft }}>{i < step ? '✓' : i + 1}</Text>
+              <Text style={{ fontFamily: fonts.semi, fontSize: 12, color: i <= step ? t.foundInk : t.soft }}>{s}</Text>
+            </View>
+          </Fragment>
+        ))}
+      </View>
     </View>
   );
 }
@@ -261,8 +296,7 @@ function Intro({ owner, title }: { owner: boolean; title: string }) {
 function DayChip({ label }: { label: string }) {
   const { t } = useTheme();
   return (
-    <View style={{ alignSelf: 'center', backgroundColor: t.card, borderWidth: 1, borderColor: t.rule, borderRadius: 10,
-      paddingHorizontal: 10, paddingVertical: 3, marginVertical: 6 }}>
+    <View style={{ alignSelf: 'center', backgroundColor: t.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3, marginVertical: 8 }}>
       <Text style={{ fontFamily: fonts.semi, fontSize: 11.5, color: t.soft }}>{label}</Text>
     </View>
   );
@@ -271,12 +305,12 @@ function DayChip({ label }: { label: string }) {
 function Bubble({ mine, body, time, read, tail }: { mine: boolean; body: string; time: string; read: boolean; tail: boolean }) {
   const { t } = useTheme();
   return (
-    <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginTop: tail ? 4 : 0 }}>
+    <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginTop: tail ? 6 : 0 }}>
       <View style={{
-        maxWidth: '82%', backgroundColor: mine ? t.foundSoft : t.card, borderRadius: 16,
-        borderWidth: mine ? 0 : 1, borderColor: t.rule,
-        borderTopRightRadius: mine && tail ? 4 : 16, borderTopLeftRadius: !mine && tail ? 4 : 16,
-        paddingHorizontal: 12, paddingTop: 8, paddingBottom: 5,
+        maxWidth: '80%', backgroundColor: mine ? t.mine : t.card, borderRadius: 18,
+        borderTopRightRadius: mine && tail ? 4 : 18, borderTopLeftRadius: !mine && tail ? 4 : 18,
+        paddingHorizontal: 13, paddingTop: 8, paddingBottom: 6,
+        shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 2, shadowOffset: { width: 0, height: 1 },
       }}>
         <Text style={{ fontFamily: fonts.body, fontSize: 15.5, lineHeight: 21, color: t.ink }}>{body}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 4, marginTop: 1 }}>
@@ -291,40 +325,33 @@ function Bubble({ mine, body, time, read, tail }: { mine: boolean; body: string;
 function SystemNote({ children }: { children: string }) {
   const { t } = useTheme();
   return (
-    <View style={{ alignSelf: 'center', backgroundColor: t.card, borderWidth: 1, borderColor: t.rule, borderRadius: 10,
-      paddingHorizontal: space.md, paddingVertical: 6, maxWidth: '90%', marginVertical: 6 }}>
+    <View style={{ alignSelf: 'center', backgroundColor: t.card, borderRadius: 10, paddingHorizontal: space.md, paddingVertical: 6, maxWidth: '90%', marginVertical: 8 }}>
       <Text style={{ fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: t.soft, textAlign: 'center' }}>{children}</Text>
     </View>
   );
 }
 
-function ActionCard({ icon, title, text, children }: { icon: string; title: string; text: string; children: ReactNode }) {
+/** Yazma kutusunun üstünde sabit duran durum/aksiyon satırı. */
+function DockBar({ text, children }: { text: string; children?: ReactNode }) {
   const { t } = useTheme();
   return (
-    <View style={{ backgroundColor: t.card, borderWidth: 1, borderColor: t.rule, borderRadius: 16, padding: space.md, gap: space.md,
-      marginVertical: 8, alignSelf: 'stretch' }}>
-      <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
-        <Text style={{ fontSize: 22 }}>{icon}</Text>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontFamily: fonts.semi, fontSize: 15, color: t.ink }}>{title}</Text>
-          <Text style={{ fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: t.soft }}>{text}</Text>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end', flexWrap: 'wrap' }}>{children}</View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingTop: 10, paddingBottom: 2 }}>
+      <Text style={{ flex: 1, fontFamily: children ? fonts.semi : fonts.body, fontSize: 13.5, color: children ? t.ink : t.soft }}>{text}</Text>
+      {children}
     </View>
   );
 }
 
-function SmallButton({ title, onPress, ghost, disabled, color }: {
+function Pill({ title, onPress, ghost, disabled, color }: {
   title: string; onPress: () => void; ghost?: boolean; disabled?: boolean; color: string;
 }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => ({
-      minHeight: 40, paddingHorizontal: space.lg, borderRadius: 20, justifyContent: 'center',
+      height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center',
       backgroundColor: ghost ? 'transparent' : color, borderWidth: 1.5, borderColor: color,
       opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
     })}>
-      <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: ghost ? color : '#FFFFFF' }}>{title}</Text>
+      <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: ghost ? color : '#FFFFFF' }}>{title}</Text>
     </Pressable>
   );
 }

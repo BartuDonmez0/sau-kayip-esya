@@ -26,6 +26,8 @@ const light = {
   sealRule: '#4A5878',
   onSeal: '#F3F1EA',
   tabBg: '#F5F1E8',
+  chatBg: '#EDE6D6', // sohbet zemini: kâğıttan bir ton koyu, balonlar öne çıkar
+  mine: '#D7EEDD', // kendi mesaj balonun
   ticketBorder: '#15130F',
   trackOff: '#CBD1DD',
   backdrop: '#1E1B16', // web'de telefon çerçevesinin dışı
@@ -55,6 +57,8 @@ const dark: Palette = {
   sealRule: '#4A5878',
   onSeal: '#F3F1EA',
   tabBg: '#0F1A31',
+  chatBg: '#0A1120',
+  mine: '#1D4434',
   ticketBorder: '#EEF0F4',
   trackOff: '#2A3A5E',
   backdrop: '#05080F',
