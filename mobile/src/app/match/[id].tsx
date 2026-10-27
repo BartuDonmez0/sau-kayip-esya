@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Field, Notice, s, Screen, ScoreBadge } from '@/components/ui';
 import AuthImage from '@/components/AuthImage';
+import { Button, Eyebrow, Facts, Notice, Redacted, s, Screen, ScoreStamp, Sealed, Tag } from '@/components/ui';
 import { api, Match } from '@/lib/api';
-import { CATEGORIES, colors, COLORS, formatDate, STATUS_LABELS } from '@/lib/constants';
+import { CATEGORIES, colors, COLORS, fonts, formatDate, STATUS_LABELS, ticketNo } from '@/lib/constants';
 import { notify } from '@/lib/notify';
 
 export default function MatchDetail() {
@@ -34,93 +34,125 @@ export default function MatchDetail() {
   if (!m) return null;
   const o = m.other;
   const owner = m.role === 'owner';
+  const revealed = m.status === 'approved' || m.status === 'returned';
+  const otherAccent = owner ? colors.found : colors.lost;
 
   return (
     <Screen>
-      <Card>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={[s.label, { color: colors.muted }]}>Eşleşme skoru · {STATUS_LABELS[m.status]}</Text>
-          <ScoreBadge percent={m.percent} />
-        </View>
-        {m.reasons.map((r) => (
-          <Text key={r} style={{ color: colors.text }}>✓ {r}</Text>
-        ))}
-      </Card>
-
-      <Card>
-        <Text style={[s.label, { color: colors.muted }]}>{owner ? 'Bulunan eşya' : 'Kayıp ilanı'}</Text>
-        <Text style={s.title}>{o.title}</Text>
-        {o.has_photo ? (
-          <AuthImage uri={api.photoUrl(o.id)}
-            style={{ width: '100%', height: 220, borderRadius: 10, marginVertical: 6 }} />
-        ) : null}
-        <Text style={s.muted}>
-          {CATEGORIES[o.category]}{o.color ? ` · ${COLORS[o.color]?.label}` : ''} · {o.location_name ?? '—'} · {formatDate(o.event_date)}
+      <View style={{ gap: 6, marginTop: 4 }}>
+        <Eyebrow>Dosya {ticketNo(m.id)} · {STATUS_LABELS[m.status]}</Eyebrow>
+        <Text style={s.title}>
+          {owner ? 'Bu senin ' : 'Sahibi bu '}
+          <Text style={{ fontFamily: fonts.italic, color: otherAccent }}>{owner ? 'eşyan' : 'kişi'}</Text> olabilir.
         </Text>
-        {o.description ? <Text style={{ color: colors.text, marginTop: 4 }}>{o.description}</Text> : null}
-        {o.secret_details ? (
-          <View style={{ marginTop: 8 }}>
-            <Text style={s.label}>🔒 Sahibinin gizli doğrulama bilgisi</Text>
-            <Text style={{ color: colors.text }}>{o.secret_details}</Text>
-          </View>
-        ) : null}
-      </Card>
+      </View>
 
-      {m.claim_message && !owner ? (
-        <Card>
-          <Text style={s.label}>Sahibinin kanıt mesajı</Text>
-          <Text style={{ color: colors.text }}>{m.claim_message}</Text>
-        </Card>
+      {/* Karşı tarafın etiketi, ip ve damga */}
+      <View>
+        <Tag accent={otherAccent}>
+          <Eyebrow color={otherAccent}>{owner ? 'Bulunan eşya' : 'Kayıp ilanı'} · {ticketNo(o.id)}</Eyebrow>
+          <Text style={[s.serif, { fontSize: 22, lineHeight: 26, marginVertical: 4, paddingRight: 70 }]}>{o.title}</Text>
+          <Facts rows={[
+            ['Tür', CATEGORIES[o.category]],
+            ['Renk', o.color ? COLORS[o.color]?.label : null],
+            ['Yer', o.location_name],
+            ['Tarih', formatDate(o.event_date)],
+          ]} />
+          {owner && !revealed ? (
+            <View style={{ marginTop: 10, gap: 8 }}>
+              <View style={{ height: 120, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
+                <Eyebrow color={colors.paper}>Fotoğraf mühürlü</Eyebrow>
+              </View>
+              <Redacted widths={[120, 60, 90, 140, 70]} height={10} />
+            </View>
+          ) : null}
+          {o.has_photo ? (
+            <AuthImage uri={api.photoUrl(o.id)} style={{ width: '100%', height: 220, marginTop: 10, borderWidth: 1, borderColor: colors.ink }} />
+          ) : null}
+          {o.description && (revealed || !owner) ? <Text style={[s.body, { marginTop: 8 }]}>{o.description}</Text> : null}
+        </Tag>
+        <View style={{ position: 'absolute', top: -14, right: -6 }}>
+          <ScoreStamp percent={m.percent} />
+        </View>
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <Eyebrow>Neden eşleşti</Eyebrow>
+        {m.reasons.map((r) => (
+          <View key={r} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+            <Text style={{ fontFamily: fonts.bold, color: colors.found }}>✓</Text>
+            <Text style={[s.body, { flex: 1 }]}>{r}</Text>
+          </View>
+        ))}
+      </View>
+
+      {!owner && o.secret_details ? (
+        <Sealed title="Sahibinin gizli bilgisi">
+          <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.paper }}>{o.secret_details}</Text>
+        </Sealed>
+      ) : null}
+      {!owner && m.claim_message ? (
+        <Sealed title="Sahibinin kanıt mesajı">
+          <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.paper }}>“{m.claim_message}”</Text>
+        </Sealed>
       ) : null}
 
       {owner && m.status === 'suggested' ? (
-        <>
-          <Notice>
-            Güvenlik için bulunan eşyanın fotoğrafı ve bulan kişinin iletişim bilgisi, o kişi senin talebini onaylayınca açılır.
-          </Notice>
-          <Field label="Bu eşyanın sana ait olduğunu nasıl kanıtlarsın?" value={message} onChangeText={setMessage} multiline
-            placeholder="Ör. İçinde Ziraat banka kartım ve vesikalık fotoğrafım var, iç cebinde yırtık var."
-            hint="Yalnız bulan kişi görür. İlanda yazmayan bir ayrıntı yaz." />
-          <Button title="Bu benim, talep gönder" color={colors.lost} loading={busy}
+        <View style={{ gap: 14 }}>
+          <Sealed title="Kanıtın · yalnız bulan kişi okur">
+            <Text style={{ fontFamily: fonts.displaySemi, fontSize: 18, color: colors.paper }}>Bunun senin olduğunu nereden bilsin?</Text>
+            <TextInput value={message} onChangeText={setMessage} multiline maxLength={1000}
+              placeholder="İçinde Ziraat kartım ve vesikalığım var, iç cebinde yırtık var."
+              placeholderTextColor="#8C8576"
+              style={{ fontFamily: fonts.medium, fontSize: 16, color: colors.paper, minHeight: 72, textAlignVertical: 'top',
+                borderBottomWidth: 1, borderColor: '#4A453C', paddingVertical: 8 }} />
+          </Sealed>
+          <Button title="Bu benim, talep gönder  →" color={colors.lost} loading={busy}
             onPress={() => {
               if (message.trim().length < 10) return notify('Kanıt mesajı en az 10 karakter olmalı');
               act(() => api.claim(matchId, message));
             }} />
-          <Button title="Benim değil" variant="outline" color={colors.muted} disabled={busy} onPress={() => act(() => api.reject(matchId))} />
-        </>
+          <Button title="Benim değil" variant="ghost" disabled={busy} onPress={() => act(() => api.reject(matchId))} />
+        </View>
       ) : null}
 
       {owner && m.status === 'claimed' ? (
-        <Notice>Talebin bulan kişiye iletildi. Onaylayınca iletişim bilgileri burada görünecek.</Notice>
+        <Notice>Talebin iletildi, onay bekleniyor.</Notice>
       ) : null}
 
       {!owner && m.status === 'claimed' ? (
-        <>
+        <View style={{ gap: 12 }}>
           <Notice tone="warn">
-            Eşya elindeyken bu bilgileri karşılaştır. Emin değilsen onaylama: onaydan sonra iletişim bilgilerin paylaşılır.
+            Emin değilsen onaylama: iletişim bilgilerin paylaşılır.
           </Notice>
           <Button title="Onayla, sahibi bu kişi" color={colors.found} loading={busy} onPress={() => act(() => api.approve(matchId))} />
-          <Button title="Reddet" variant="outline" color={colors.danger} disabled={busy} onPress={() => act(() => api.reject(matchId))} />
-        </>
+          <Button title="Reddet" variant="ghost" color={colors.danger} disabled={busy} onPress={() => act(() => api.reject(matchId))} />
+        </View>
       ) : null}
 
       {m.contact ? (
-        <Card style={{ borderColor: colors.found }}>
-          <Text style={[s.label, { color: colors.found }]}>{owner ? 'Bulan kişi' : 'Eşyanın sahibi'}</Text>
-          <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>{m.contact.full_name}</Text>
-          <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(`mailto:${m.contact!.email}`)}>{m.contact.email}</Text>
+        <Tag accent={colors.found}>
+          <Eyebrow color={colors.found}>{owner ? 'Bulan kişi' : 'Eşyanın sahibi'}</Eyebrow>
+          <Text style={[s.serif, { fontSize: 22 }]}>{m.contact.full_name}</Text>
+          <Text style={{ fontFamily: fonts.medium, color: colors.navy, textDecorationLine: 'underline' }}
+            onPress={() => Linking.openURL(`mailto:${m.contact!.email}`)}>{m.contact.email}</Text>
           {m.contact.phone ? (
-            <Text style={{ color: colors.primary }} onPress={() => Linking.openURL(`tel:${m.contact!.phone}`)}>{m.contact.phone}</Text>
+            <Text style={{ fontFamily: fonts.medium, color: colors.navy, textDecorationLine: 'underline' }}
+              onPress={() => Linking.openURL(`tel:${m.contact!.phone}`)}>{m.contact.phone}</Text>
           ) : null}
-          <Text style={s.muted}>Teslimi kampüste, kalabalık bir yerde (ör. Kütüphane girişi) yapın.</Text>
-        </Card>
+        </Tag>
+      ) : owner && m.status !== 'returned' ? (
+        <View style={{ gap: 6 }}>
+          <Eyebrow>Bulan kişinin iletişimi</Eyebrow>
+          <Redacted widths={[110, 150]} height={14} />
+        </View>
       ) : null}
 
       {m.status === 'approved' ? (
         <Button title={owner ? 'Eşyamı teslim aldım' : 'Eşyayı teslim ettim'} color={colors.found} loading={busy}
           onPress={() => act(() => api.returned(matchId))} />
       ) : null}
-      {m.status === 'returned' ? <Notice tone="success">Eşya sahibine ulaştı. Teşekkürler!</Notice> : null}
+      {m.status === 'returned' ? <Notice tone="success">Dosya kapandı: eşya sahibine ulaştı.</Notice> : null}
       {m.status === 'rejected' ? <Notice tone="warn">Bu eşleşme kapatıldı.</Notice> : null}
     </Screen>
   );

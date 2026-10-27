@@ -1,0 +1,45 @@
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+
+type P = { size?: number; color: string };
+const stroke = (color: string) => ({ stroke: color, strokeWidth: 1.8, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const });
+
+export const LensIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Circle cx={10.5} cy={10.5} r={6.5} {...stroke(color)} />
+    <Line x1={15.5} y1={15.5} x2={21} y2={21} {...stroke(color)} />
+  </Svg>
+);
+
+export const HandIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M3 14h4l4.5 2.2c.8.4 1.8.1 2.2-.7l.1-.2M3 14v6h4l6.5 1.5c.9.2 1.8 0 2.5-.6L21 17" {...stroke(color)} />
+    <Rect x={9} y={3} width={8} height={8} rx={1.5} {...stroke(color)} />
+  </Svg>
+);
+
+export const TagIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M3 12V4.5C3 3.7 3.7 3 4.5 3H12l9 9-9 9-9-9Z" {...stroke(color)} />
+    <Circle cx={8} cy={8} r={1.6} {...stroke(color)} />
+  </Svg>
+);
+
+export const SealIcon = ({ size = 16, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Rect x={5} y={10} width={14} height={11} rx={2} {...stroke(color)} />
+    <Path d="M8 10V7a4 4 0 0 1 8 0v3" {...stroke(color)} />
+  </Svg>
+);
+
+/** Giriş ekranındaki bagaj etiketi çizimi. */
+export const LuggageTag = ({ width = 150, color }: { width?: number; color: string }) => (
+  <Svg width={width} height={width * 1.25} viewBox="0 0 120 150">
+    <Path d="M60 2 C 30 10, 95 25, 60 38" stroke={color} strokeWidth={1.5} fill="none" strokeDasharray="3 3" />
+    <Path d="M20 50 L60 30 L100 50 L100 140 Q100 146 94 146 L26 146 Q20 146 20 140 Z" fill={color} />
+    <Circle cx={60} cy={46} r={6} fill="#F3EFE6" />
+    <Line x1={34} y1={80} x2={86} y2={80} stroke="#F3EFE6" strokeWidth={2} />
+    <Line x1={34} y1={96} x2={76} y2={96} stroke="#F3EFE6" strokeWidth={2} />
+    <Rect x={34} y={110} width={30} height={9} fill="#1A1814" />
+    <Rect x={68} y={110} width={18} height={9} fill="#1A1814" />
+  </Svg>
+);

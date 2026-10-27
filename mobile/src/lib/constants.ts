@@ -1,17 +1,44 @@
+// "Buluntu bürosu" paleti: kâğıt zemin, mürekkep metin, iki sinyal rengi.
 export const colors = {
-  primary: '#0B3D91',
-  primarySoft: '#E8EEF9',
-  lost: '#C2410C',
-  lostSoft: '#FFF1E8',
-  found: '#15803D',
-  foundSoft: '#EAF7EE',
-  text: '#111827',
-  muted: '#6B7280',
-  border: '#E5E7EB',
-  bg: '#F7F8FA',
-  card: '#FFFFFF',
-  danger: '#B91C1C',
+  paper: '#F3EFE6',
+  paperDeep: '#E9E2D2',
+  card: '#FBF9F4',
+  ink: '#1A1814',
+  inkSoft: '#5E574B',
+  rule: '#D5CDBB',
+  navy: '#0E2A5C',
+  lost: '#D9481C',
+  lostSoft: '#F8E0D4',
+  found: '#1F6B4A',
+  foundSoft: '#DCEBE1',
+  danger: '#A61B1B',
+  // eski adlar
+  primary: '#0E2A5C',
+  primarySoft: '#E3E7EF',
+  text: '#1A1814',
+  muted: '#5E574B',
+  border: '#D5CDBB',
+  bg: '#F3EFE6',
 };
+
+export const fonts = {
+  display: 'Fraunces_700Bold',
+  displaySemi: 'Fraunces_600SemiBold',
+  italic: 'Fraunces_600SemiBold_Italic',
+  body: 'SpaceGrotesk_400Regular',
+  medium: 'SpaceGrotesk_500Medium',
+  bold: 'SpaceGrotesk_700Bold',
+};
+
+const MONTHS = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
+const DAYS = ['PAZAR', 'PAZARTESİ', 'SALI', 'ÇARŞAMBA', 'PERŞEMBE', 'CUMA', 'CUMARTESİ'];
+
+export function todayStamp(): string {
+  const d = new Date();
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} · ${DAYS[d.getDay()]}`;
+}
+
+export const ticketNo = (id: number) => `NO.${String(id).padStart(4, '0')}`;
 
 export const CATEGORIES: Record<string, string> = {
   cuzdan: 'Cüzdan',

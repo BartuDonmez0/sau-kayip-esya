@@ -1,11 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 
-import { Button, Card, Notice, s, ScoreBadge } from '@/components/ui';
 import AuthImage from '@/components/AuthImage';
+import { Button, Eyebrow, Facts, Notice, s, Screen, ScoreStamp, Sealed, Tag } from '@/components/ui';
 import { api, Item, Match } from '@/lib/api';
-import { CATEGORIES, colors, COLORS, formatDate, STATUS_LABELS } from '@/lib/constants';
+import { CATEGORIES, colors, COLORS, fonts, formatDate, STATUS_LABELS, ticketNo } from '@/lib/constants';
 import { confirmAction, notify } from '@/lib/notify';
 
 export default function ItemDetail() {
@@ -47,60 +47,65 @@ export default function ItemDetail() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={s.screen}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+    <Screen refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
       {created ? (
         <Notice tone="success">
-          İlanın kaydedildi. Sistem şu an {isLost ? 'bulunan' : 'kayıp'} ilanlarla karşılaştırıyor; uygun eşleşme çıkarsa burada skoruyla görünecek.
+          Kaydedildi, eşleşmeler aranıyor.
         </Notice>
       ) : null}
 
-      <Card>
-        <Text style={{ color: accent, fontWeight: '700', fontSize: 12 }}>
-          {isLost ? 'KAYIP' : 'BULUNAN'} · {STATUS_LABELS[item.status]}
-        </Text>
-        <Text style={s.title}>{item.title}</Text>
+      <Tag accent={accent}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Eyebrow color={accent}>{isLost ? 'Kayıp' : 'Buluntu'} · {ticketNo(item.id)}</Eyebrow>
+          <Eyebrow>{STATUS_LABELS[item.status]}</Eyebrow>
+        </View>
+        <Text style={[s.title, { marginTop: 4 }]}>{item.title}</Text>
         {item.has_photo ? (
-          <AuthImage uri={api.photoUrl(item.id)}
-            style={{ width: '100%', height: 200, borderRadius: 10, marginVertical: 6 }} />
+          <AuthImage uri={api.photoUrl(item.id)} style={{ width: '100%', height: 200, marginVertical: 8, borderWidth: 1, borderColor: colors.ink }} />
         ) : null}
-        <Text style={s.muted}>
-          {CATEGORIES[item.category]}{item.color ? ` · ${COLORS[item.color]?.label}` : ''}{item.brand ? ` · ${item.brand}` : ''}
-        </Text>
-        <Text style={s.muted}>{item.location_name ?? 'Konum yok'} · {formatDate(item.event_date)}</Text>
-        {item.description ? <Text style={{ color: colors.text, marginTop: 4 }}>{item.description}</Text> : null}
-        {item.secret_details ? (
-          <View style={{ marginTop: 8 }}>
-            <Text style={s.label}>🔒 Gizli bilgi (yalnız sen görürsün)</Text>
-            <Text style={s.muted}>{item.secret_details}</Text>
-          </View>
-        ) : null}
-      </Card>
+        <Facts rows={[
+          ['Tür', CATEGORIES[item.category]],
+          ['Renk', item.color ? COLORS[item.color]?.label : null],
+          ['Marka', item.brand],
+          ['Yer', item.location_name],
+          ['Tarih', formatDate(item.event_date)],
+        ]} />
+        {item.description ? <Text style={[s.body, { marginTop: 6 }]}>{item.description}</Text> : null}
+      </Tag>
 
-      <Text style={[s.label, { fontSize: 17 }]}>{isLost ? 'Olası eşleşmeler' : 'Sahiplenme talepleri'}</Text>
+      {item.secret_details ? (
+        <Sealed title="Mühürlü · yalnız sen görürsün">
+          <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.paper }}>{item.secret_details}</Text>
+        </Sealed>
+      ) : null}
+
+      <View style={{ borderBottomWidth: 1.5, borderColor: colors.ink, paddingBottom: 6 }}>
+        <Text style={s.serif}>{isLost ? 'Olası eşleşmeler' : 'Sahiplenme talepleri'}</Text>
+      </View>
       {matches.length === 0 ? (
-        <Text style={s.muted}>
-          {isLost
-            ? 'Henüz eşleşme yok. Yeni bulunan eşyalar eklendikçe otomatik kontrol edilir.'
-            : 'Henüz talep yok. Sistem eşyayı kayıp ilanlarıyla eşleştirdiğinde sahibi talep gönderebilir.'}
-        </Text>
+        <Text style={s.muted}>{isLost ? 'Henüz eşleşme yok.' : 'Henüz talep yok.'}</Text>
       ) : null}
       {matches.map((m) => (
         <Pressable key={m.id} onPress={() => router.push({ pathname: '/match/[id]', params: { id: String(m.id) } })}>
-          <Card>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text, flex: 1 }}>{m.other.title}</Text>
-              <ScoreBadge percent={m.percent} />
-            </View>
-            <Text style={s.muted}>{m.other.location_name ?? '—'} · {formatDate(m.other.event_date)} · {STATUS_LABELS[m.status]}</Text>
-            {m.reasons.slice(0, 3).map((r) => (
-              <Text key={r} style={{ color: colors.text, fontSize: 13 }}>✓ {r}</Text>
-            ))}
-          </Card>
+          {({ pressed }) => (
+            <Tag accent={isLost ? colors.found : colors.lost} style={{ opacity: pressed ? 0.75 : 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Eyebrow>{STATUS_LABELS[m.status]} · {ticketNo(m.other.id)}</Eyebrow>
+                  <Text style={s.serif}>{m.other.title}</Text>
+                  <Text style={s.muted}>{m.other.location_name ?? '—'} · {formatDate(m.other.event_date)}</Text>
+                  {m.reasons.slice(0, 2).map((r) => (
+                    <Text key={r} style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.ink }}>✓ {r}</Text>
+                  ))}
+                </View>
+                <ScoreStamp percent={m.percent} size="sm" />
+              </View>
+            </Tag>
+          )}
         </Pressable>
       ))}
 
-      {item.status === 'open' ? <Button title="İlanı kapat" variant="outline" color={colors.danger} onPress={close} /> : null}
-    </ScrollView>
+      {item.status === 'open' ? <Button title="İlanı kapat" variant="ghost" color={colors.danger} onPress={close} /> : null}
+    </Screen>
   );
 }

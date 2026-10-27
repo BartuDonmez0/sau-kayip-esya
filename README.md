@@ -33,7 +33,7 @@ docker compose up -d --build --wait
 
 Portlar `.env` içinde `WEB_PORT`, `API_PORT`, `DB_PORT` ile değiştirilebilir.
 
-**Demo hesapları** boş veritabanında otomatik oluşur (`SEED_DEMO`), giriş ekranında tek tuşla girilir. Şifre `Demo12345`:
+**Demo hesapları** boş veritabanında otomatik oluşur (`SEED_DEMO`). Şifre `Demo12345`:
 `ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan), `mehmet@ogr.sakarya.edu.tr`.
 
 Testler: `docker compose exec api python -m pytest -q tests`
@@ -48,4 +48,4 @@ QR'ı Expo Go ile okut. Uygulama API adresini Expo sunucusunun IP'sinden bulur (
 Bilgisayar sunucu olur: DB, API, eşleştirme burada çalışır. Telefon yalnız API'ye ya da web uygulamasına bağlanır; DB dışarı açık değildir.
 1. Bilgisayar ve telefon aynı Wi-Fi'da. Telefondan `http://<bilgisayar-ip>:18380/health` açılıyorsa ağ hazır.
 2. Kampüs/etkinlik Wi-Fi'ı cihazları birbirinden yalıtıyorsa: telefonun hotspot'unu aç, bilgisayarı ona bağla. İnternet yoksa DeepSeek dışında her şey çalışır.
-3. Akış: "Bulan (Elif)" ile giriş → Buldum → fotoğraf. Diğer cihazda "Kaybeden (Ayşe)" → İlanlarım → %99 eşleşme → "Bu benim" → bulan onaylar → iletişim açılır.
+3. Akış: `bulan@...` ile giriş → Buldum → fotoğraf. Diğer cihazda `ayse.kaya@...` → İlanlarım → %99 eşleşme → "Bu benim" → bulan onaylar → iletişim açılır.

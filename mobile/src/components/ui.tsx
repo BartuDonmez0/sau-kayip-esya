@@ -1,61 +1,68 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle,
+  ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
 
-import { colors } from '@/lib/constants';
+import { SealIcon } from '@/components/icons';
+import { colors, fonts } from '@/lib/constants';
 
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, refresh }: { children: ReactNode; refresh?: React.ReactElement<any> }) {
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: colors.paper }} contentContainerStyle={s.screen}
+      keyboardShouldPersistTaps="handled" refreshControl={refresh}>
       {children}
     </ScrollView>
   );
 }
 
+/** Küçük harf aralıklı etiket: "01 — FOTOĞRAF" */
+export function Eyebrow({ children, color = colors.inkSoft }: { children: ReactNode; color?: string }) {
+  return <Text style={[s.eyebrow, { color }]}>{children}</Text>;
+}
+
 type ButtonProps = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'outline' | 'danger';
+  variant?: 'solid' | 'ghost';
   color?: string;
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
 };
 
-export function Button({ title, onPress, variant = 'primary', color = colors.primary, loading, disabled, style }: ButtonProps) {
-  const filled = variant !== 'outline';
-  const bg = variant === 'danger' ? colors.danger : color;
+/** Sert gölgeli düz buton; basınca gölgeye oturur. */
+export function Button({ title, onPress, variant = 'solid', color = colors.ink, loading, disabled, style }: ButtonProps) {
+  const solid = variant === 'solid';
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled || loading}
-      style={({ pressed }) => [
-        s.button,
-        filled ? { backgroundColor: bg } : { borderWidth: 1.5, borderColor: color },
-        (pressed || disabled) && { opacity: 0.6 },
-        style,
-      ]}>
-      {loading ? (
-        <ActivityIndicator color={filled ? '#fff' : color} />
-      ) : (
-        <Text style={[s.buttonText, { color: filled ? '#fff' : color }]}>{title}</Text>
-      )}
-    </Pressable>
+    <View style={[{ opacity: disabled ? 0.45 : 1 }, style]}>
+      {solid ? <View style={[s.buttonShadow, { backgroundColor: colors.ink }]} /> : null}
+      <Pressable onPress={onPress} disabled={disabled || loading}
+        style={({ pressed }) => [
+          s.button,
+          solid ? { backgroundColor: color, borderColor: colors.ink } : { borderColor: color, backgroundColor: 'transparent' },
+          solid && pressed && { transform: [{ translateX: 3 }, { translateY: 3 }] },
+          !solid && pressed && { backgroundColor: colors.paperDeep },
+        ]}>
+        {loading ? <ActivityIndicator color={solid ? colors.paper : color} /> : (
+          <Text style={[s.buttonText, { color: solid ? colors.paper : color }]}>{title}</Text>
+        )}
+      </Pressable>
+    </View>
   );
 }
 
 export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor={colors.muted} style={[s.input, props.multiline && { minHeight: 84, textAlignVertical: 'top' }]} {...props} />
+    <View style={{ gap: 4 }}>
+      <Eyebrow>{label}</Eyebrow>
+      <TextInput placeholderTextColor="#A39C8E"
+        style={[s.input, props.multiline && { minHeight: 72, textAlignVertical: 'top' }]} {...props} />
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
     </View>
   );
 }
 
-export function Chips({ options, value, onChange, color = colors.primary }: {
+export function Chips({ options, value, onChange, color = colors.ink }: {
   options: { key: string; label: string; swatch?: string }[];
   value: string | null;
   onChange: (key: string) => void;
@@ -69,7 +76,7 @@ export function Chips({ options, value, onChange, color = colors.primary }: {
           <Pressable key={o.key} onPress={() => onChange(o.key)}
             style={[s.chip, active && { backgroundColor: color, borderColor: color }]}>
             {o.swatch ? <View style={[s.swatch, { backgroundColor: o.swatch }]} /> : null}
-            <Text style={[s.chipText, active && { color: '#fff' }]}>{o.label}</Text>
+            <Text style={[s.chipText, active && { color: colors.paper }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -77,63 +84,143 @@ export function Chips({ options, value, onChange, color = colors.primary }: {
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** Numaralı form bölümü. */
+export function Step({ n, title, children }: { n: string; title: string; children: ReactNode }) {
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={s.label}>{title}</Text>
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, borderTopWidth: 1, borderColor: colors.ink, paddingTop: 10 }}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.ink }}>{n}</Text>
+        <Text style={{ fontFamily: fonts.displaySemi, fontSize: 20, color: colors.ink }}>{title}</Text>
+      </View>
       {children}
     </View>
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[s.card, style]}>{children}</View>;
+/**
+ * Bagaj etiketi: solda delik, sağ kenarda delikli kesik çizgi. İlanlar ve eşleşmeler bununla gösterilir.
+ */
+export function Tag({ children, accent = colors.ink, style }: { children: ReactNode; accent?: string; style?: ViewStyle }) {
+  return (
+    <View style={[s.tag, style]}>
+      <View style={[s.tagStripe, { backgroundColor: accent }]}>
+        <View style={s.tagHole} />
+      </View>
+      <View style={s.tagBody}>{children}</View>
+    </View>
+  );
 }
 
-export function ScoreBadge({ percent }: { percent: number }) {
-  const color = percent >= 90 ? colors.found : percent >= 70 ? '#B45309' : colors.muted;
+/** Eğik mürekkep damgası: eşleşme yüzdesi. */
+export function ScoreStamp({ percent, size = 'lg' }: { percent: number; size?: 'sm' | 'lg' }) {
+  const color = percent >= 90 ? colors.found : percent >= 70 ? '#9A6A12' : colors.inkSoft;
+  const d = size === 'lg' ? 104 : 58;
   return (
-    <View style={[s.badge, { borderColor: color }]}>
-      <Text style={[s.badgeText, { color }]}>%{percent}</Text>
+    <View style={[s.stamp, { width: d, height: d, borderRadius: d / 2, borderColor: color }]}>
+      <View style={[s.stampInner, { borderRadius: d / 2, borderColor: color }]}>
+        <Text style={{ fontFamily: fonts.display, color, fontSize: size === 'lg' ? 30 : 17, lineHeight: size === 'lg' ? 34 : 20 }}>
+          %{percent}
+        </Text>
+        {size === 'lg' ? <Text style={[s.eyebrow, { color, fontSize: 9, letterSpacing: 2 }]}>EŞLEŞME</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+/** Sansür bandı: gizli bilginin varlığını gösterir, içeriğini değil. */
+export function Redacted({ widths = [70, 40, 90], height = 12 }: { widths?: number[]; height?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {widths.map((w, i) => <View key={i} style={{ width: w, height, backgroundColor: colors.ink }} />)}
+    </View>
+  );
+}
+
+/** Mühürlü zarf: koyu zeminli gizli bölüm. */
+export function Sealed({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={s.sealed}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <SealIcon color={colors.paper} size={14} />
+        <Text style={[s.eyebrow, { color: colors.paper }]}>{title}</Text>
+      </View>
+      {children}
     </View>
   );
 }
 
 export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'success' | 'warn' }) {
-  const map = {
-    info: [colors.primarySoft, colors.primary],
-    success: [colors.foundSoft, colors.found],
-    warn: [colors.lostSoft, colors.lost],
-  } as const;
-  const [bg, fg] = map[tone];
+  const bar = { info: colors.navy, success: colors.found, warn: colors.lost }[tone];
   return (
-    <View style={[s.notice, { backgroundColor: bg }]}>
-      <Text style={{ color: fg, lineHeight: 20 }}>{children}</Text>
+    <View style={[s.notice, { borderLeftColor: bar }]}>
+      <Text style={{ fontFamily: fonts.body, color: colors.ink, lineHeight: 20, fontSize: 14 }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Fotoğraf analiz edilirken üzerinde gezen tarama çizgisi. */
+export function ScanLine({ height, color }: { height: number; color: string }) {
+  const y = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(y, { toValue: height - 4, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(y, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [height, y]);
+  return (
+    <Animated.View pointerEvents="none" style={{
+      position: 'absolute', left: 0, right: 0, height: 4, backgroundColor: color, opacity: 0.85,
+      transform: [{ translateY: y }], shadowColor: color, shadowOpacity: 0.9, shadowRadius: 10,
+    }} />
+  );
+}
+
+/** Noktalı satırlı künye: TÜR / RENK / YER ... */
+export function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
+  return (
+    <View style={{ gap: 4 }}>
+      {rows.filter(([, v]) => v).map(([k, v]) => (
+        <View key={k} style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.rule, borderStyle: 'dotted', paddingBottom: 3 }}>
+          <Text style={{ width: 70, fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.2, color: colors.inkSoft, textTransform: 'uppercase', paddingTop: 2 }}>{k}</Text>
+          <Text style={{ flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.ink }}>{v}</Text>
+        </View>
+      ))}
     </View>
   );
 }
 
 export const s = StyleSheet.create({
-  screen: { padding: 16, gap: 16, paddingBottom: 48 },
-  button: { height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  buttonText: { fontSize: 16, fontWeight: '600' },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  hint: { fontSize: 12, color: colors.muted },
+  screen: { padding: 20, gap: 22, paddingBottom: 56, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
+  button: { height: 52, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  buttonShadow: { position: 'absolute', top: 3, left: 3, right: -3, bottom: -3 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.4 },
+  hint: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, lineHeight: 17 },
   input: {
-    borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.card,
-    paddingHorizontal: 12, paddingVertical: 12, fontSize: 16, color: colors.text,
+    borderBottomWidth: 1.5, borderColor: colors.ink, paddingVertical: 10, fontSize: 17,
+    fontFamily: fonts.medium, color: colors.ink,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8,
-    borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7,
+    borderWidth: 1, borderColor: colors.ink,
   },
-  chipText: { fontSize: 14, color: colors.text },
-  swatch: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: colors.border },
-  card: { backgroundColor: colors.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, gap: 6 },
-  badge: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  badgeText: { fontWeight: '700', fontSize: 14 },
-  notice: { borderRadius: 10, padding: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: colors.text },
-  muted: { color: colors.muted, fontSize: 14 },
+  chipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
+  swatch: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: colors.ink },
+  tag: { flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.ink },
+  tagStripe: { width: 30, alignItems: 'center', paddingTop: 14 },
+  tagHole: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.ink },
+  tagBody: { flex: 1, padding: 14, gap: 4 },
+  stamp: { borderWidth: 2.5, padding: 3, transform: [{ rotate: '-12deg' }], backgroundColor: 'rgba(251,249,244,0.85)' },
+  stampInner: { flex: 1, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  sealed: { backgroundColor: colors.ink, padding: 16, gap: 10 },
+  notice: { borderLeftWidth: 4, backgroundColor: colors.paperDeep, padding: 12 },
+  title: { fontFamily: fonts.display, fontSize: 28, color: colors.ink, lineHeight: 32 },
+  serif: { fontFamily: fonts.displaySemi, fontSize: 19, color: colors.ink, lineHeight: 24 },
+  body: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 21 },
+  muted: { fontFamily: fonts.body, color: colors.inkSoft, fontSize: 14, lineHeight: 19 },
+  // eski ad: başka ekranlar kullanıyorsa
+  label: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase', color: colors.inkSoft },
 });

@@ -1,13 +1,14 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 
-import { Button, Card, Notice, s, ScoreBadge } from '@/components/ui';
+import { HandIcon, LensIcon } from '@/components/icons';
+import { Eyebrow, Notice, s, Screen, ScoreStamp, Tag } from '@/components/ui';
 import { api, Item } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { CATEGORIES, colors, formatDate, STATUS_LABELS } from '@/lib/constants';
+import { CATEGORIES, colors, fonts, formatDate, STATUS_LABELS, ticketNo, todayStamp } from '@/lib/constants';
 
-export default function MyItems() {
+export default function Ledger() {
   const { user, signOut } = useAuth();
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
@@ -29,62 +30,93 @@ export default function MyItems() {
     load();
   }, [load]));
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={s.screen}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <Text style={s.title}>Merhaba, {user?.full_name.split(' ')[0]}</Text>
+  const waiting = items.filter((i) => i.match_count > 0 && i.status === 'open').length;
 
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <BigAction emoji="🔍" title="Kaybettim" subtitle="Kayıp ilanı ver" color={colors.lost} bg={colors.lostSoft}
-          onPress={() => router.push('/kaybettim')} />
-        <BigAction emoji="🤲" title="Buldum" subtitle="Bulduğunu bildir" color={colors.found} bg={colors.foundSoft}
-          onPress={() => router.push('/buldum')} />
+  return (
+    <Screen refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <View style={{ marginTop: 28, gap: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Eyebrow>{todayStamp()}</Eyebrow>
+          <Pressable onPress={signOut} hitSlop={10}><Eyebrow color={colors.ink}>Çıkış</Eyebrow></Pressable>
+        </View>
+        <Text style={s.title}>
+          Merhaba <Text style={{ fontFamily: fonts.italic }}>{user?.full_name.split(' ')[0]}</Text>.
+        </Text>
+        {waiting ? <Text style={s.muted}>{waiting} ilanında yeni eşleşme var.</Text> : null}
       </View>
+
+      <TornTicket />
 
       {error ? <Notice tone="warn">{error}</Notice> : null}
 
-      <Text style={[s.label, { fontSize: 17 }]}>İlanlarım</Text>
-      {items.length === 0 && !loading ? (
-        <Text style={s.muted}>Henüz ilanın yok. Eşleşmeler burada skorla görünecek.</Text>
-      ) : null}
-      {items.map((it) => (
-        <Pressable key={it.id} onPress={() => router.push({ pathname: '/item/[id]', params: { id: String(it.id) } })}>
-          <Card>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: it.kind === 'lost' ? colors.lost : colors.found, fontWeight: '700', fontSize: 12 }}>
-                {it.kind === 'lost' ? 'KAYIP' : 'BULUNAN'} · {STATUS_LABELS[it.status]}
-              </Text>
-              {it.best_score !== null ? <ScoreBadge percent={Math.round(it.best_score * 100)} /> : null}
-            </View>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{it.title}</Text>
-            <Text style={s.muted}>
-              {CATEGORIES[it.category]} · {it.location_name ?? 'Konum yok'} · {formatDate(it.event_date)}
-            </Text>
-            <Text style={{ color: it.match_count ? colors.primary : colors.muted, fontWeight: '600' }}>
-              {it.match_count
-                ? `${it.match_count} olası eşleşme`
-                : it.kind === 'lost' ? 'Eşleşme aranıyor…' : 'Sahiplenme talebi bekleniyor'}
-            </Text>
-          </Card>
-        </Pressable>
-      ))}
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderBottomWidth: 1.5, borderColor: colors.ink, paddingBottom: 6 }}>
+        <Text style={s.serif}>Defterim</Text>
+        <Eyebrow>{items.length} kayıt</Eyebrow>
+      </View>
 
-      <Button title="Çıkış yap" variant="outline" color={colors.muted} onPress={signOut} />
-    </ScrollView>
+      {items.length === 0 && !loading ? (
+        <Text style={s.muted}>Henüz kaydın yok.</Text>
+      ) : null}
+
+      {items.map((it) => {
+        const lost = it.kind === 'lost';
+        const accent = lost ? colors.lost : colors.found;
+        return (
+          <Pressable key={it.id} onPress={() => router.push({ pathname: '/item/[id]', params: { id: String(it.id) } })}>
+            {({ pressed }) => (
+              <Tag accent={accent} style={{ opacity: pressed ? 0.75 : 1 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Eyebrow color={accent}>{lost ? 'Kayıp' : 'Buluntu'} · {ticketNo(it.id)}</Eyebrow>
+                  <Eyebrow>{STATUS_LABELS[it.status]}</Eyebrow>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={s.serif}>{it.title}</Text>
+                    <Text style={s.muted}>
+                      {CATEGORIES[it.category]} · {it.location_name ?? 'yer yok'} · {formatDate(it.event_date)}
+                    </Text>
+                    <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: it.match_count ? colors.ink : colors.inkSoft, marginTop: 4 }}>
+                      {it.match_count
+                        ? `${it.match_count} eşleşme  →`
+                        : lost ? 'Bulunanlar taranıyor…' : 'Sahibi aranıyor…'}
+                    </Text>
+                  </View>
+                  {it.best_score !== null ? <ScoreStamp percent={Math.round(it.best_score * 100)} size="sm" /> : null}
+                </View>
+              </Tag>
+            )}
+          </Pressable>
+        );
+      })}
+    </Screen>
   );
 }
 
-function BigAction({ emoji, title, subtitle, color, bg, onPress }: {
-  emoji: string; title: string; subtitle: string; color: string; bg: string; onPress: () => void;
-}) {
+/** Ortadan delikli çizgiyle ikiye ayrılmış bilet: solda Kaybettim, sağda Buldum. */
+function TornTicket() {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [{
-      flex: 1, backgroundColor: bg, borderRadius: 16, padding: 16, gap: 4, borderWidth: 1.5, borderColor: color,
-      opacity: pressed ? 0.7 : 1,
-    }]}>
-      <Text style={{ fontSize: 30 }}>{emoji}</Text>
-      <Text style={{ fontSize: 18, fontWeight: '800', color }}>{title}</Text>
-      <Text style={{ color: colors.muted, fontSize: 13 }}>{subtitle}</Text>
+    <View style={{ flexDirection: 'row', borderWidth: 1.5, borderColor: colors.ink, minHeight: 150 }}>
+      <Half color={colors.lost} label="Kaybettim" icon={<LensIcon color={colors.paper} size={28} />}
+        onPress={() => router.push('/kaybettim')} />
+      <View style={{ width: 0, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: colors.paper }} />
+      <View style={[notch, { top: -9 }]} />
+      <View style={[notch, { bottom: -9 }]} />
+      <Half color={colors.found} label="Buldum" icon={<HandIcon color={colors.paper} size={28} />}
+        onPress={() => router.push('/buldum')} />
+    </View>
+  );
+}
+
+const notch = {
+  position: 'absolute' as const, left: '50%' as const, marginLeft: -9, width: 18, height: 18, borderRadius: 9,
+  backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.ink,
+};
+
+function Half({ color, label, icon, onPress }: { color: string; label: string; icon: React.ReactNode; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => ({ flex: 1, backgroundColor: color, padding: 16, justifyContent: 'space-between', opacity: pressed ? 0.85 : 1 })}>
+      {icon}
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.display, fontSize: 24, color: colors.paper }}>{label}</Text>
     </Pressable>
   );
 }

@@ -38,7 +38,8 @@
         {
           "locationWhenInUsePermission": "İlanın kampüsteki konumunu eklemek için."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "saukayip",
     "experiments": {

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { Button, Field, s, Screen } from '@/components/ui';
+import { Button, Eyebrow, Field, s, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { colors, fonts } from '@/lib/constants';
 import { notify } from '@/lib/notify';
 
 export default function Register() {
@@ -29,14 +30,20 @@ export default function Register() {
 
   return (
     <Screen>
-      <Text style={s.muted}>Yalnız Sakarya Üniversitesi e-postasıyla kayıt olunabilir.</Text>
-      <Field label="Ad soyad" value={fullName} onChangeText={setFullName} autoComplete="name" />
-      <Field label="Üniversite e-postası" value={email} onChangeText={setEmail} autoCapitalize="none"
-        keyboardType="email-address" placeholder="ad.soyad@ogr.sakarya.edu.tr" />
-      <Field label="Telefon (isteğe bağlı)" value={phone} onChangeText={setPhone} keyboardType="phone-pad"
-        hint="Yalnız eşleşme onaylanınca karşı tarafa gösterilir." />
-      <Field label="Şifre" value={password} onChangeText={setPassword} secureTextEntry hint="En az 8 karakter" />
-      <Button title="Kayıt ol" onPress={submit} loading={loading} />
+      <View style={{ gap: 8 }}>
+        <Eyebrow>Yeni kayıt</Eyebrow>
+        <Text style={s.title}>
+          Büroya <Text style={{ fontFamily: fonts.italic, color: colors.navy }}>katıl.</Text>
+        </Text>
+      </View>
+      <View style={{ gap: 18 }}>
+        <Field label="Ad soyad" value={fullName} onChangeText={setFullName} autoComplete="name" />
+        <Field label="Üniversite e-postası" value={email} onChangeText={setEmail} autoCapitalize="none"
+          keyboardType="email-address" placeholder="ad.soyad@ogr.sakarya.edu.tr" />
+        <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="isteğe bağlı" />
+        <Field label="Şifre" value={password} onChangeText={setPassword} secureTextEntry hint="En az 8 karakter" />
+        <Button title="Kayıt ol  →" onPress={submit} loading={loading} />
+      </View>
     </Screen>
   );
 }
