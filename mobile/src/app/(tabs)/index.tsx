@@ -61,23 +61,16 @@ export default function Home() {
   );
 }
 
-/** Ortadan delikli çizgiyle ikiye ayrılmış bilet: solda Kaybettim, sağda Buldum. */
+/** Ortadan kesik çizgiyle ikiye ayrılmış bilet: solda Kaybettim, sağda Buldum. */
 function TornTicket() {
   return (
     <View style={{ flexDirection: 'row', borderWidth: 1.5, borderColor: colors.ink, height: 150 }}>
       <Half color={colors.lost} label="Kaybettim" icon={<LensIcon color={colors.paper} size={28} />} onPress={() => router.push('/kaybettim')} />
       <View style={{ width: 0, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: colors.paper }} />
-      <View style={[notch, { top: -9 }]} />
-      <View style={[notch, { bottom: -9 }]} />
       <Half color={colors.found} label="Buldum" icon={<HandIcon color={colors.paper} size={28} />} onPress={() => router.push('/buldum')} />
     </View>
   );
 }
-
-const notch = {
-  position: 'absolute' as const, left: '50%' as const, marginLeft: -9, width: 18, height: 18, borderRadius: 9,
-  backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.ink,
-};
 
 function Half({ color, label, icon, onPress }: { color: string; label: string; icon: React.ReactNode; onPress: () => void }) {
   return (
