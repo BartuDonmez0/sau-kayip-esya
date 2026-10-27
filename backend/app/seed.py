@@ -1,5 +1,6 @@
 """Jüri demosu için örnek kullanıcılar ve ilanlar.
 
+SEED_DEMO=true ise API açılışta boş veritabanına otomatik ekler. Elle:
     docker compose exec api python -m app.seed
 
 Tekrar çalıştırmak güvenli: veri zaten varsa bir şey eklemez.
@@ -7,6 +8,10 @@ Tekrar çalıştırmak güvenli: veri zaten varsa bir şey eklemez.
 from datetime import date, timedelta
 
 import httpx
+from sqlalchemy import select
+
+from .db import SessionLocal
+from .models import User
 
 API = "http://localhost:8000"
 PASSWORD = "Demo12345"
@@ -50,7 +55,7 @@ LOST = {
 }
 
 
-def login(c: httpx.Client, key: str) -> str:
+def login(c, key: str) -> str:
     email, name, phone = USERS[key]
     r = c.post("/auth/register", json={"email": email, "password": PASSWORD, "full_name": name, "phone": phone})
     if r.status_code == 409:
@@ -59,20 +64,35 @@ def login(c: httpx.Client, key: str) -> str:
     return r.json()["token"]
 
 
+def seed(c) -> bool:
+    """`c`: httpx.Client ya da FastAPI TestClient. Veri eklendiyse True."""
+    tokens = {k: login(c, k) for k in USERS}
+    if c.get("/items/mine", headers={"Authorization": f"Bearer {tokens['bulan']}"}).json():
+        return False
+    for body in FOUND:
+        c.post("/items", json={"kind": "found", **body},
+               headers={"Authorization": f"Bearer {tokens['bulan']}"}).raise_for_status()
+    for key, items in LOST.items():
+        for body in items:
+            c.post("/items", json={"kind": "lost", **body},
+                   headers={"Authorization": f"Bearer {tokens[key]}"}).raise_for_status()
+    return True
+
+
+def seed_if_empty(app) -> None:
+    """Açılışta çağrılır. Sunucu henüz dinlemediği için istekler TestClient ile süreç içinden gider."""
+    from fastapi.testclient import TestClient
+
+    with SessionLocal() as db:
+        if db.scalar(select(User).where(User.email == USERS["bulan"][0])):
+            return
+    seed(TestClient(app))
+
+
 def main() -> None:
     with httpx.Client(base_url=API, timeout=60) as c:
-        tokens = {k: login(c, k) for k in USERS}
-        if c.get("/items/mine", headers={"Authorization": f"Bearer {tokens['bulan']}"}).json():
-            print("Demo verisi zaten var, atlandı.")
-            return
-        for body in FOUND:
-            c.post("/items", json={"kind": "found", **body},
-                   headers={"Authorization": f"Bearer {tokens['bulan']}"}).raise_for_status()
-        for key, items in LOST.items():
-            for body in items:
-                c.post("/items", json={"kind": "lost", **body},
-                       headers={"Authorization": f"Bearer {tokens[key]}"}).raise_for_status()
-    print("Demo verisi eklendi. Şifre hepsi için:", PASSWORD)
+        added = seed(c)
+    print("Demo verisi eklendi." if added else "Demo verisi zaten var, atlandı.", "Şifre:", PASSWORD)
     for email, name, _ in USERS.values():
         print(f"  {email}  ({name})")
 

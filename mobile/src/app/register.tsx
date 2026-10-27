@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { Button, Field, s, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { notify } from '@/lib/notify';
 
 export default function Register() {
   const { signIn } = useAuth();
@@ -14,13 +15,13 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
 
   async function submit() {
-    if (password.length < 8) return Alert.alert('Şifre en az 8 karakter olmalı');
+    if (password.length < 8) return notify('Şifre en az 8 karakter olmalı');
     setLoading(true);
     try {
       const res = await api.register({ full_name: fullName.trim(), email: email.trim(), password, phone: phone.trim() || undefined });
       await signIn(res.token, res.user);
     } catch (e: any) {
-      Alert.alert('Kayıt olunamadı', e.message);
+      notify('Kayıt olunamadı', e.message);
     } finally {
       setLoading(false);
     }

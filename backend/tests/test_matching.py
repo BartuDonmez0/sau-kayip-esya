@@ -1,14 +1,14 @@
 from datetime import date
 from types import SimpleNamespace
 
-from app.ai import hash_embed, rgb_to_name
+from app.ai import embed, rgb_to_name
 from app.matching import combine, date_score, identifier_score, score_pair
 from app.text import extract_identifiers
 
 
 def item(**kw):
     base = dict(category="cuzdan", color="siyah", lat=None, lng=None, location_name="Kütüphane",
-                event_date=date(2026, 10, 20), identifiers=[], embed_source="hash")
+                event_date=date(2026, 10, 20), identifiers=[], embed_source="minilm")
     base.update(kw)
     return SimpleNamespace(**base)
 
@@ -47,13 +47,21 @@ def test_found_before_lost_is_penalised():
 
 
 def test_similar_descriptions_beat_unrelated():
-    wallet = hash_embed("Cüzdan. Siyah deri cüzdan, köşesi yıpranmış", 768)
-    wallet2 = hash_embed("Cüzdan. siyah deri cuzdan kosesi yipranmis", 768)
-    keys = hash_embed("Anahtar. Üç anahtar, kırmızı anahtarlık", 768)
+    wallet, _ = embed("Cüzdan. Siyah deri cüzdan, köşesi yıpranmış")
+    wallet2, _ = embed("Cüzdan. Siyah cüzdanımı kaybettim, eski ve yıpranmış deri")
+    keys, _ = embed("Anahtar. Üç anahtar, kırmızı anahtarlık")
     lost = item()
     s_same, _ = score_pair(lost, item(), cos(wallet, wallet2))
     s_diff, _ = score_pair(lost, item(category="anahtar", color="kirmizi"), cos(wallet, keys))
     assert s_same > 0.7 > s_diff
+
+
+def test_embedding_semantics():
+    wallet, _ = embed("Siyah deri cüzdan")
+    purse, _ = embed("Kaybettiğim kara cüzdan")
+    book, _ = embed("Mavi kapaklı lineer cebir kitabı")
+    print("cos wallet/purse", cos(wallet, purse), "wallet/book", cos(wallet, book))
+    assert cos(wallet, purse) > cos(wallet, book) + 0.2
 
 
 def test_rgb_to_name():

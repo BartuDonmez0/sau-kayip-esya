@@ -8,7 +8,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${DB_PORT:-15433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kayip -d kayip"]
       interval: 3s
@@ -20,16 +20,25 @@ services:
       DATABASE_URL: postgresql+psycopg://kayip:${POSTGRES_PASSWORD}@db:5432/kayip
       JWT_SECRET: ${JWT_SECRET:?.env içinde JWT_SECRET gerekli}
       ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      SEED_DEMO: "true"
       UPLOAD_DIR: /data/uploads
     volumes:
       - uploads:/data/uploads
     ports:
       # Telefon (Expo Go) aynı Wi-Fi'dan erişsin diye tüm arayüzlerde
-      - "8080:8000"
+      - "${API_PORT:-18380}:8000"
     depends_on:
       db:
         condition: service_healthy
+
+  web:
+    build: ./mobile
+    ports:
+      # Tarayıcıdan: http://<bilgisayar-ip>:18300
+      - "${WEB_PORT:-18300}:80"
+    depends_on:
+      - api
 
 volumes:
   pgdata:

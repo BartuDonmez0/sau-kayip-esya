@@ -1,10 +1,12 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { Button, Card, Notice, s, ScoreBadge } from '@/components/ui';
-import { api, authHeaders, Item, Match } from '@/lib/api';
+import AuthImage from '@/components/AuthImage';
+import { api, Item, Match } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, formatDate, STATUS_LABELS } from '@/lib/constants';
+import { confirmAction, notify } from '@/lib/notify';
 
 export default function ItemDetail() {
   const { id, created } = useLocalSearchParams<{ id: string; created?: string }>();
@@ -20,7 +22,7 @@ export default function ItemDetail() {
       setItem(mine.find((i) => i.id === itemId) ?? null);
       setMatches(ms);
     } catch (e: any) {
-      Alert.alert('Yüklenemedi', e.message);
+      notify('Yüklenemedi', e.message);
     } finally {
       setLoading(false);
     }
@@ -38,10 +40,10 @@ export default function ItemDetail() {
   const accent = isLost ? colors.lost : colors.found;
 
   function close() {
-    Alert.alert('İlanı kapat', 'Bu ilan artık eşleştirmede kullanılmayacak.', [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Kapat', style: 'destructive', onPress: async () => { await api.closeItem(itemId); router.back(); } },
-    ]);
+    confirmAction('İlanı kapat', 'Bu ilan artık eşleştirmede kullanılmayacak.', 'Kapat', async () => {
+      await api.closeItem(itemId);
+      router.back();
+    });
   }
 
   return (
@@ -59,7 +61,7 @@ export default function ItemDetail() {
         </Text>
         <Text style={s.title}>{item.title}</Text>
         {item.has_photo ? (
-          <Image source={{ uri: api.photoUrl(item.id), headers: authHeaders() }}
+          <AuthImage uri={api.photoUrl(item.id)}
             style={{ width: '100%', height: 200, borderRadius: 10, marginVertical: 6 }} />
         ) : null}
         <Text style={s.muted}>

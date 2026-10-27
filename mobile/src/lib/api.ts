@@ -1,11 +1,13 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 // Telefon ve bilgisayar aynı ağdayken Expo, geliştirme sunucusunun adresini (ör. 192.168.1.5:8081)
-// hostUri olarak verir; API aynı bilgisayarda 8080'de çalışır. Tünel/sunucu için EXPO_PUBLIC_API_URL.
+// hostUri olarak verir; API aynı bilgisayarda 18380'de çalışır (compose API_PORT). Docker web derlemesi EXPO_PUBLIC_API_URL=/api
+// ile aynı kökenden nginx proxy'sine gider.
 function resolveApiUrl(): string {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  return `http://${host ?? 'localhost'}:8080`;
+  return `http://${host ?? 'localhost'}:${process.env.EXPO_PUBLIC_API_PORT ?? '18380'}`;
 }
 
 export const API_URL = resolveApiUrl();
@@ -77,9 +79,14 @@ export const api = {
     request<{ token: string; user: User }>('/auth/register', json('POST', data)),
   me: () => request<User>('/auth/me'),
 
-  uploadPhoto: (uri: string) => {
+  uploadPhoto: async (uri: string) => {
     const form = new FormData();
-    form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as any);
+    if (Platform.OS === 'web') {
+      // Web'de seçilen dosya blob/data URI olarak gelir; gerçek Blob'a çevrilip gönderilir.
+      form.append('file', await (await fetch(uri)).blob(), 'photo.jpg');
+    } else {
+      form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as any);
+    }
     return request<UploadResult>('/uploads', { method: 'POST', body: form });
   },
   createItem: (data: ItemInput) => request<Item>('/items', json('POST', data)),

@@ -1,11 +1,12 @@
 # SAÜ Kayıp Eşya
 
-Sakarya Üniversitesi içi kayıp eşya uygulaması. iOS + Android (Expo / React Native), FastAPI + PostgreSQL (pgvector).
+Sakarya Üniversitesi içi kayıp eşya uygulaması. React Native (Expo): iOS, Android ve web. Backend FastAPI + PostgreSQL (pgvector).
 
 ## Nasıl çalışır
 - **Kaybettim / Buldum**: Herkese açık ilan listesi yok. İlan veren yalnız kendi ilanlarını ve sistemin önerdiği eşleşmeleri görür.
-- **Fotoğraftan otomatik doldurma**: Bulan kişi fotoğraf çeker; Gemini kategori, renk, marka ve açıklamayı doldurur. Kartlarda yazan isim, doğum tarihi, öğrenci no gibi bilgiler okunur ama **gizli tutulur**, yalnız eşleştirmede kullanılır. Fotoğrafın EXIF/GPS verisi silinir.
-- **Eşleştirme** (`backend/app/matching.py`): pgvector ile anlamsal olarak en yakın adaylar + gizli tanımlayıcısı örtüşenler bulunur, sonra puanlanır:
+- **Fotoğraftan otomatik doldurma**: Bulan kişi fotoğraf çeker. Tesseract OCR (yerel) yazıları okur, renk Pillow ile bulunur, DeepSeek okunan yazıdan kategori/başlık/marka ve kişisel bilgileri yapılandırır. Kartlardaki isim, doğum tarihi, öğrenci no **gizli tutulur**, yalnız eşleştirmede kullanılır. Fotoğrafın EXIF/GPS verisi silinir.
+- **Anlamsal benzerlik**: Açıklamalar çok dilli MiniLM modeliyle (yerel, fastembed) vektöre çevrilir, pgvector'da saklanır.
+- **Eşleştirme** (`backend/app/matching.py`): pgvector ile en yakın adaylar + gizli tanımlayıcısı örtüşenler bulunur, sonra puanlanır:
   | Bileşen | Ağırlık |
   |---|---|
   | Anlamsal benzerlik (embedding) | 0.35 |
@@ -17,22 +18,34 @@ Sakarya Üniversitesi içi kayıp eşya uygulaması. iOS + Android (Expo / React
 
   İsim + doğum tarihi eşleşirse skor en az %90 olur. Kişisel kanıt yoksa en fazla %85: "siyah anahtar" benzerliği sahiplik kanıtı sayılmaz.
 - **Hırsızlık önleme**: Kayıp sahibi eşleşmede bulunan eşyanın yalnız kategori, renk, yer ve tarihini görür. "Bu benim" derken kanıt mesajı yazar. Bulan kişi bu mesajı ve sahibin gizli bilgilerini elindeki eşyayla karşılaştırıp onaylar. Fotoğraf ve iletişim bilgisi ancak onaydan sonra açılır. Günlük ilan/sahiplenme sınırı ve giriş deneme sınırı var. Kayıt yalnız `@sakarya.edu.tr` / `@ogr.sakarya.edu.tr`.
-- **AI anahtarsız da çalışır**: `GEMINI_API_KEY` boşsa renk Pillow ile bulunur, embedding yerel trigram hash ile yapılır.
+- **DeepSeek anahtarı olmadan da çalışır**: OCR, renk, embedding yereldir; anahtar yoksa kategori anahtar kelimelerle tahmin edilir.
 
-## Çalıştırma
+## Çalıştırma (Docker)
 ```sh
-cp .env.example .env            # POSTGRES_PASSWORD, JWT_SECRET doldur; isteğe bağlı GEMINI_API_KEY
+cp .env.example .env            # POSTGRES_PASSWORD, JWT_SECRET doldur; isteğe bağlı DEEPSEEK_API_KEY
 docker compose up -d --build --wait
-docker compose exec api python -m app.seed     # demo kullanıcı + ilanlar (şifre: Demo12345)
-docker compose exec api python -m pytest -q tests
-
-cd mobile && npm install && npx expo start      # telefonda Expo Go ile QR'ı okut
 ```
-API: `http://<bilgisayar-ip>:8080`, dokümantasyon `/docs`. Uygulama API adresini Expo sunucusunun IP'sinden kendisi bulur; farklıysa `EXPO_PUBLIC_API_URL=http://... npx expo start`.
+| Servis | Adres |
+|---|---|
+| Web uygulaması (React Native Web + nginx) | `http://<bilgisayar-ip>:18300` |
+| API | `http://<bilgisayar-ip>:18380` (`/docs`) |
+| PostgreSQL | yalnız `127.0.0.1:15433` |
+
+Portlar `.env` içinde `WEB_PORT`, `API_PORT`, `DB_PORT` ile değiştirilebilir.
+
+**Demo hesapları** boş veritabanında otomatik oluşur (`SEED_DEMO`), giriş ekranında tek tuşla girilir. Şifre `Demo12345`:
+`ayse.kaya@ogr.sakarya.edu.tr` (kaybeden), `bulan@ogr.sakarya.edu.tr` (bulan), `mehmet@ogr.sakarya.edu.tr`.
+
+Testler: `docker compose exec api python -m pytest -q tests`
+
+## Telefonda (Expo Go)
+```sh
+cd mobile && npm install && npx expo start
+```
+QR'ı Expo Go ile okut. Uygulama API adresini Expo sunucusunun IP'sinden bulur (port 18380); farklıysa `EXPO_PUBLIC_API_URL=http://... npx expo start`.
 
 ## Jüri demosu (aynı Wi-Fi)
-Bilgisayar sunucu olur: DB, API, AI eşleştirme burada çalışır. Telefon yalnız API'ye (8080) bağlanır; DB dışarı açık değildir (`127.0.0.1:5433`).
-1. Bilgisayar ve telefon aynı Wi-Fi'da. macOS güvenlik duvarı Docker/Node'a gelen bağlantıya izin vermeli.
-2. Telefondan `http://<bilgisayar-ip>:8080/health` açılıyorsa ağ hazır.
-3. Kampüs/etkinlik Wi-Fi'ı cihazları birbirinden yalıtıyorsa (açılmıyorsa): telefonun hotspot'unu aç, bilgisayarı ona bağla. İnternet yoksa da Gemini yerine yerel yedek çalışır.
-4. Demo akışı: `bulan@...` ile giriş → Buldum → fotoğraf. Diğer telefonda/oturumda `ayse.kaya@...` → İlanlarım → %99 eşleşme → "Bu benim" → bulan onaylar → iletişim açılır.
+Bilgisayar sunucu olur: DB, API, eşleştirme burada çalışır. Telefon yalnız API'ye ya da web uygulamasına bağlanır; DB dışarı açık değildir.
+1. Bilgisayar ve telefon aynı Wi-Fi'da. Telefondan `http://<bilgisayar-ip>:18380/health` açılıyorsa ağ hazır.
+2. Kampüs/etkinlik Wi-Fi'ı cihazları birbirinden yalıtıyorsa: telefonun hotspot'unu aç, bilgisayarı ona bağla. İnternet yoksa DeepSeek dışında her şey çalışır.
+3. Akış: "Bulan (Elif)" ile giriş → Buldum → fotoğraf. Diğer cihazda "Kaybeden (Ayşe)" → İlanlarım → %99 eşleşme → "Bu benim" → bulan onaylar → iletişim açılır.

@@ -1,10 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Linking, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { Button, Card, Field, Notice, s, Screen, ScoreBadge } from '@/components/ui';
-import { api, authHeaders, Match } from '@/lib/api';
+import AuthImage from '@/components/AuthImage';
+import { api, Match } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, formatDate, STATUS_LABELS } from '@/lib/constants';
+import { notify } from '@/lib/notify';
 
 export default function MatchDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -13,7 +15,7 @@ export default function MatchDetail() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => api.match(matchId).then(setM).catch((e) => Alert.alert('Yüklenemedi', e.message)), [matchId]);
+  const load = useCallback(() => api.match(matchId).then(setM).catch((e) => notify('Yüklenemedi', e.message)), [matchId]);
   useEffect(() => {
     load();
   }, [load]);
@@ -23,7 +25,7 @@ export default function MatchDetail() {
     try {
       setM(await fn());
     } catch (e: any) {
-      Alert.alert('İşlem yapılamadı', e.message);
+      notify('İşlem yapılamadı', e.message);
     } finally {
       setBusy(false);
     }
@@ -49,7 +51,7 @@ export default function MatchDetail() {
         <Text style={[s.label, { color: colors.muted }]}>{owner ? 'Bulunan eşya' : 'Kayıp ilanı'}</Text>
         <Text style={s.title}>{o.title}</Text>
         {o.has_photo ? (
-          <Image source={{ uri: api.photoUrl(o.id), headers: authHeaders() }}
+          <AuthImage uri={api.photoUrl(o.id)}
             style={{ width: '100%', height: 220, borderRadius: 10, marginVertical: 6 }} />
         ) : null}
         <Text style={s.muted}>
@@ -81,7 +83,7 @@ export default function MatchDetail() {
             hint="Yalnız bulan kişi görür. İlanda yazmayan bir ayrıntı yaz." />
           <Button title="Bu benim, talep gönder" color={colors.lost} loading={busy}
             onPress={() => {
-              if (message.trim().length < 10) return Alert.alert('Kanıt mesajı en az 10 karakter olmalı');
+              if (message.trim().length < 10) return notify('Kanıt mesajı en az 10 karakter olmalı');
               act(() => api.claim(matchId, message));
             }} />
           <Button title="Benim değil" variant="outline" color={colors.muted} disabled={busy} onPress={() => act(() => api.reject(matchId))} />

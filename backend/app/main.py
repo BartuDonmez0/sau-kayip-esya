@@ -14,6 +14,9 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    if settings.seed_demo:
+        from .seed import seed_if_empty
+        seed_if_empty(_app)
     yield
 
 
@@ -27,4 +30,4 @@ app.include_router(matches.router)
 
 @app.get("/health")
 def health():
-    return {"ok": True, "ai": "gemini" if settings.gemini_api_key else "local"}
+    return {"ok": True, "ai": "deepseek" if settings.deepseek_api_key else "local"}

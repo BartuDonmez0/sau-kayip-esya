@@ -28,7 +28,7 @@ STRONG_ID = 0.85
 NO_PROOF_CAP = 0.85
 
 # Ham kosinüs benzerliğini 0-1 aralığına yayan (alt, üst) sınırlar; kaynağa göre değişir.
-SEMANTIC_RANGE = {"gemini": (0.55, 0.90), "hash": (0.10, 0.60)}
+SEMANTIC_RANGE = {"minilm": (0.35, 0.85)}
 
 COLOR_FAMILIES = [
     {"mavi", "lacivert"}, {"kahverengi", "bej", "turuncu"}, {"gri", "gumus"},

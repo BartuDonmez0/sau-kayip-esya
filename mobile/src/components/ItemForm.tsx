@@ -2,11 +2,12 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Text, View } from 'react-native';
 
 import { Button, Chips, Field, Notice, s, Screen, Section } from '@/components/ui';
 import { api, Kind, UploadResult } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, isoDaysAgo, LOCATIONS } from '@/lib/constants';
+import { notify } from '@/lib/notify';
 
 const DATE_OPTIONS = [
   { key: '0', label: 'Bugün' },
@@ -58,7 +59,7 @@ export default function ItemForm({ kind }: { kind: Kind }) {
     let result: ImagePicker.ImagePickerResult;
     if (source === 'camera') {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return Alert.alert('Kamera izni gerekli');
+      if (!perm.granted) return notify('Kamera izni gerekli');
       result = await ImagePicker.launchCameraAsync(opts);
     } else {
       result = await ImagePicker.launchImageLibraryAsync(opts);
@@ -79,7 +80,7 @@ export default function ItemForm({ kind }: { kind: Kind }) {
       if (sg.color) setColor((c) => c ?? sg.color);
       if (sg.brand) setBrand((b) => b || sg.brand!);
     } catch (e: any) {
-      Alert.alert('Fotoğraf yüklenemedi', e.message);
+      notify('Fotoğraf yüklenemedi', e.message);
       setPhotoUri(null);
     } finally {
       setAnalyzing(false);
@@ -88,14 +89,14 @@ export default function ItemForm({ kind }: { kind: Kind }) {
 
   async function addMyLocation() {
     const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return Alert.alert('Konum izni verilmedi');
+    if (!perm.granted) return notify('Konum izni verilmedi');
     const pos = await Location.getCurrentPositionAsync({});
     setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
   }
 
   async function submit() {
-    if (!category) return Alert.alert('Kategori seç');
-    if (title.trim().length < 2) return Alert.alert('Kısa bir başlık yaz');
+    if (!category) return notify('Kategori seç');
+    if (title.trim().length < 2) return notify('Kısa bir başlık yaz');
     if (analyzing) return;
     setSaving(true);
     try {
@@ -107,7 +108,7 @@ export default function ItemForm({ kind }: { kind: Kind }) {
       reset();
       router.push({ pathname: '/item/[id]', params: { id: String(item.id), created: '1' } });
     } catch (e: any) {
-      Alert.alert('İlan kaydedilemedi', e.message);
+      notify('İlan kaydedilemedi', e.message);
     } finally {
       setSaving(false);
     }
@@ -140,7 +141,9 @@ export default function ItemForm({ kind }: { kind: Kind }) {
         </View>
         {upload ? (
           <Notice tone="success">
-            {upload.source === 'gemini' ? 'Fotoğraftan bilgiler otomatik dolduruldu, kontrol et.' : 'Fotoğraftan renk algılandı; diğer alanları sen doldur.'}
+            {upload.source === 'deepseek'
+              ? 'Fotoğraftaki yazılar okundu, bilgiler otomatik dolduruldu; kontrol et.'
+              : 'Fotoğraftan renk ve yazılar okundu; eksik alanları sen doldur.'}
             {upload.private_info_found > 0
               ? `\nFotoğrafta ${upload.private_info_found} kişisel bilgi (isim, tarih, numara) okundu. Bunlar gizli tutulur, yalnız eşleştirmede kullanılır.`
               : ''}

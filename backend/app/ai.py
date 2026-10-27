@@ -1,27 +1,27 @@
 """Fotoğraf analizi ve metin gömme (embedding).
 
-Gemini anahtarı varsa: görselden kategori/renk/marka/açıklama + okunabilen yazılar (OCR),
-ve anlamsal embedding. Anahtar yoksa ya da çağrı düşerse yerel yedek çalışır:
-baskın renk (Pillow) + karakter trigram hash embedding. Demo internetsiz de çalışır.
+- OCR: Tesseract (Türkçe + İngilizce), yerel. Kart/kimlik üzerindeki yazıları okur.
+- Renk: fotoğrafın orta bölgesindeki baskın renk (Pillow), yerel.
+- DeepSeek (anahtar varsa): OCR metni + renkten kategori, başlık, marka ve kişisel bilgileri
+  (isim, tarih, numara) yapılandırır. DeepSeek görsel görmez; yalnız okunan yazıyla çalışır.
+- Embedding: çok dilli MiniLM (fastembed/ONNX), yerel. İnternet ve anahtar gerekmez.
+Anahtar yoksa ya da DeepSeek düşerse OCR + anahtar kelime kuralları devam eder.
 """
-import base64
-import hashlib
+import colorsys
 import io
 import json
 import logging
 import math
-import re
-import colorsys
+from functools import lru_cache
 
 import httpx
-from PIL import Image
+import pytesseract
+from PIL import Image, ImageOps
 
 from .config import settings
 from .text import normalize
 
 log = logging.getLogger(__name__)
-
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
 CATEGORIES = [
     "cuzdan", "anahtar", "telefon", "kimlik_kart", "kitap_defter", "canta",
@@ -32,105 +32,103 @@ COLORS = [
     "yesil", "mavi", "lacivert", "mor", "pembe", "gumus", "altin", "cok_renkli",
 ]
 
-VISION_PROMPT = """Bu fotoğraf Sakarya Üniversitesi kayıp eşya uygulamasına yüklendi.
-Fotoğraftaki ana eşyayı tanımla ve yalnız JSON döndür.
-- category: şu listeden biri: {cats}
-- title: kısa Türkçe başlık (ör. "Siyah deri cüzdan"). Kişi adı, numara, tarih YAZMA.
-- color: ana renk, şu listeden biri: {colors}
-- brand: görünen marka/model, yoksa boş metin.
-- description: 1-2 cümle; malzeme, doku, desen, ayırt edici özellikler (çıkartma, çizik, anahtarlık vb.).
-  Kişi adı, kimlik/öğrenci numarası, doğum tarihi gibi KİŞİSEL BİLGİ YAZMA.
-- visible_text: fotoğrafta okunabilen tüm yazılar (kimlik, öğrenci kartı, banka kartı üzerindekiler dahil), aynen.
-- names: okunabilen kişi ad ve soyadları.
-- dates: okunabilen tarihler, YYYY-AA-GG biçiminde.
-- numbers: okunabilen 5+ haneli numaralar (öğrenci no vb.).
-""".format(cats=", ".join(CATEGORIES), colors=", ".join(COLORS))
+# DeepSeek yokken OCR metninden kategori tahmini.
+KEYWORD_CATEGORIES = [
+    ("kimlik_kart", ("kimlik", "identity", "ogrenci", "student", "visa", "mastercard", "troy", "banka", "ehliyet")),
+    ("telefon", ("iphone", "samsung", "xiaomi", "huawei", "redmi", "oppo")),
+    ("kitap_defter", ("isbn", "yayin", "yayinlari", "baski", "chapter", "bolum")),
+    ("elektronik", ("airpods", "jbl", "lenovo", "asus", "logitech", "usb")),
+]
 
-VISION_SCHEMA = {
-    "type": "OBJECT",
-    "properties": {
-        "category": {"type": "STRING", "enum": CATEGORIES},
-        "title": {"type": "STRING"},
-        "color": {"type": "STRING", "enum": COLORS},
-        "brand": {"type": "STRING"},
-        "description": {"type": "STRING"},
-        "visible_text": {"type": "STRING"},
-        "names": {"type": "ARRAY", "items": {"type": "STRING"}},
-        "dates": {"type": "ARRAY", "items": {"type": "STRING"}},
-        "numbers": {"type": "ARRAY", "items": {"type": "STRING"}},
-    },
-    "required": ["category", "title", "color", "description"],
-}
+SYSTEM_PROMPT = f"""Sakarya Üniversitesi kayıp eşya uygulaması için çalışıyorsun.
+Kullanıcı bir eşya fotoğrafından OCR ile okunmuş (gürültülü olabilir) yazıları ve fotoğrafın baskın rengini verir.
+Görseli göremezsin; yalnız bu bilgilere dayan, uydurma. Sonucu yalnız JSON olarak döndür.
+Alanlar:
+- category: {", ".join(CATEGORIES)} listesinden biri; yazıdan çıkaramıyorsan "diger".
+- title: kısa Türkçe başlık (ör. "Öğrenci kartı", "Samsung telefon"); kişi adı, numara, tarih YAZMA. Emin değilsen boş.
+- brand: yazıda geçen marka/model, yoksa boş.
+- description: yalnız yazıdan çıkan genel bilgi (ör. "Sakarya Üniversitesi öğrenci kartı"); KİŞİSEL BİLGİ YAZMA. Yoksa boş.
+- names: okunabilen kişi ad ve soyadları (OCR hatalarını düzelt).
+- dates: tarihler, YYYY-AA-GG biçiminde.
+- numbers: 5+ haneli numaralar (öğrenci no vb.).
+Örnek çıktı:
+{{"category": "kimlik_kart", "title": "Öğrenci kartı", "brand": "", "description": "Sakarya Üniversitesi öğrenci kartı",
+"names": ["Ayşe Kaya"], "dates": ["2004-03-12"], "numbers": ["2201234567"]}}"""
 
 
-def _gemini_post(model: str, method: str, body: dict) -> dict:
+def ocr(img: Image.Image) -> str:
+    gray = ImageOps.grayscale(img)
+    if gray.width < 1200:  # küçük fotoğraflarda Tesseract büyütmeyle daha iyi okur
+        scale = 1200 / gray.width
+        gray = gray.resize((1200, int(gray.height * scale)))
+    try:
+        text = pytesseract.image_to_string(ImageOps.autocontrast(gray), lang="tur+eng", timeout=20)
+    except Exception as exc:
+        log.warning("OCR başarısız: %s", exc)
+        return ""
+    return " ".join(text.split())
+
+
+def guess_category(text: str) -> str:
+    t = normalize(text)
+    for category, words in KEYWORD_CATEGORIES:
+        if any(w in t for w in words):
+            return category
+    return "diger"
+
+
+def _deepseek(ocr_text: str, color: str) -> dict:
     resp = httpx.post(
-        f"{GEMINI_URL}/{model}:{method}",
-        headers={"x-goog-api-key": settings.gemini_api_key},
-        json=body,
+        f"{settings.deepseek_base_url}/chat/completions",
+        headers={"Authorization": f"Bearer {settings.deepseek_api_key}"},
+        json={
+            "model": settings.deepseek_model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": f"Baskın renk: {color}\nOCR metni: {ocr_text or '(yazı okunamadı)'}"},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": 0.1,
+            "max_tokens": 800,
+        },
         timeout=40,
     )
     resp.raise_for_status()
-    return resp.json()
+    return json.loads(resp.json()["choices"][0]["message"]["content"])
 
 
 def analyze_photo(jpeg: bytes) -> dict:
-    """Her zaman category/title/color/description içeren bir sözlük döner; `source` alanı
-    hangi yolun kullanıldığını söyler."""
-    local_color = dominant_color(jpeg)
-    if settings.gemini_api_key:
-        try:
-            data = _gemini_post(settings.gemini_vision_model, "generateContent", {
-                "contents": [{"parts": [
-                    {"text": VISION_PROMPT},
-                    {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}},
-                ]}],
-                "generationConfig": {
-                    "responseMimeType": "application/json",
-                    "responseSchema": VISION_SCHEMA,
-                    "temperature": 0.1,
-                },
-            })
-            result = json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
-            result["source"] = "gemini"
-            result.setdefault("color", local_color)
-            return result
-        except Exception as exc:  # ağ yok, kota doldu, beklenmeyen yanıt
-            log.warning("Gemini görsel analizi başarısız, yerel yedeğe geçiliyor: %s", exc)
-    return {
-        "source": "local", "category": "diger", "title": "", "color": local_color,
-        "brand": "", "description": "", "visible_text": "", "names": [], "dates": [], "numbers": [],
+    """Her zaman category/title/color/description/visible_text içeren bir sözlük döner;
+    `source` hangi yolun kullanıldığını söyler."""
+    img = Image.open(io.BytesIO(jpeg)).convert("RGB")
+    color = dominant_color(img)
+    text = ocr(img)
+    result = {
+        "source": "local", "category": guess_category(text), "title": "", "color": color, "brand": "",
+        "description": "", "visible_text": text, "names": [], "dates": [], "numbers": [],
     }
+    if settings.deepseek_api_key and text:
+        try:
+            ds = _deepseek(text, color)
+            result.update({k: ds[k] for k in ("title", "brand", "description", "names", "dates", "numbers") if ds.get(k)})
+            if ds.get("category") in CATEGORIES:
+                result["category"] = ds["category"]
+            result["source"] = "deepseek"
+        except Exception as exc:  # ağ yok, bakiye bitti, beklenmeyen yanıt
+            log.warning("DeepSeek başarısız, yerel sonuç kullanılıyor: %s", exc)
+    return result
+
+
+@lru_cache(maxsize=1)
+def _embedder():
+    from fastembed import TextEmbedding
+
+    return TextEmbedding(model_name=settings.embed_model, cache_dir=settings.embed_cache_dir)
 
 
 def embed(text: str) -> tuple[list[float], str]:
-    if settings.gemini_api_key:
-        try:
-            data = _gemini_post(settings.gemini_embed_model, "embedContent", {
-                "content": {"parts": [{"text": text}]},
-                "taskType": "SEMANTIC_SIMILARITY",
-                "outputDimensionality": settings.embed_dim,
-            })
-            return _unit(data["embedding"]["values"]), "gemini"
-        except Exception as exc:
-            log.warning("Gemini embedding başarısız, yerel yedeğe geçiliyor: %s", exc)
-    return hash_embed(text, settings.embed_dim), "hash"
-
-
-def hash_embed(text: str, dim: int) -> list[float]:
-    """Kelime + karakter trigramlarını sabit boyutlu vektöre hash'ler. Yazım farklarına
-    ("cüzdan"/"cuzdanim") dayanıklı, anlam bilmez; Gemini yokken yedek."""
-    vec = [0.0] * dim
-    for word in re.findall(r"[a-z0-9]+", normalize(text)):
-        feats = [f"w:{word}"] + [f"t:{g}" for g in _trigrams(f" {word} ")]
-        for feat in feats:
-            h = int.from_bytes(hashlib.blake2b(feat.encode(), digest_size=8).digest(), "big")
-            vec[h % dim] += (1.0 if h & 1 else -1.0) * (2.0 if feat[0] == "w" else 1.0)
-    return _unit(vec)
-
-
-def _trigrams(s: str) -> list[str]:
-    return [s[i:i + 3] for i in range(len(s) - 2)]
+    vec = next(iter(_embedder().embed([text])))
+    return _unit([float(v) for v in vec]), "minilm"
 
 
 def _unit(vec: list[float]) -> list[float]:
@@ -138,16 +136,13 @@ def _unit(vec: list[float]) -> list[float]:
     return [v / n for v in vec]
 
 
-def dominant_color(jpeg: bytes) -> str:
+def dominant_color(img: Image.Image) -> str:
     """Fotoğrafın orta bölgesindeki baskın rengi Türkçe renk adına çevirir."""
-    img = Image.open(io.BytesIO(jpeg)).convert("RGB")
     w, h = img.size
     img = img.crop((w // 5, h // 5, w * 4 // 5, h * 4 // 5)).resize((48, 48))
     pal = img.quantize(colors=5)
-    counts = sorted(pal.getcolors(), reverse=True)
-    palette = pal.getpalette()
-    _, idx = counts[0]
-    r, g, b = palette[idx * 3: idx * 3 + 3]
+    _, idx = sorted(pal.getcolors(), reverse=True)[0]
+    r, g, b = pal.getpalette()[idx * 3: idx * 3 + 3]
     return rgb_to_name(r, g, b)
 
 
