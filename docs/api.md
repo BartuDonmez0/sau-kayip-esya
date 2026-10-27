@@ -16,10 +16,10 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 |---|---|
 | `POST /uploads` | multipart `file`. Döner: `{upload_id, suggestion{category,title,color,brand,description}, private_info_found, source}`. `source`: `deepseek` ya da `local` |
 | `POST /items` | `{kind, category, title, description, color?, brand?, location_name?, lat?, lng?, event_date, upload_id?, secret_details}`. Eşleştirme arka planda başlar |
-| `GET /items/mine` | Kendi ilanların + `match_count`, `best_score` |
+| `GET /items/mine` | Kendi ilanların + `match_count`, `best_score` (%70 altındaki öneriler sayılmaz) |
 | `DELETE /items/{id}` | İlanı kapatır (`closed`), silmez |
 | `GET /items/{id}/photo` | Sahibi ya da onaylı eşleşmedeki karşı taraf |
-| `GET /items/{id}/matches` | Kayıp ilanında öneriler; bulunan ilanında yalnız talepler |
+| `GET /items/{id}/matches` | Kayıp ilanında %70 ve üzeri öneriler; bulunan ilanında yalnız talepler |
 
 `category`: `cuzdan, anahtar, telefon, kimlik_kart, kitap_defter, canta, elektronik, gozluk, kiyafet, taki_saat, diger`
 `color`: `siyah, beyaz, gri, kahverengi, bej, kirmizi, turuncu, sari, yesil, mavi, lacivert, mor, pembe, gumus, altin, cok_renkli`
@@ -27,6 +27,7 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 ## Eşleşme
 | Uç | Kim | Durum geçişi |
 |---|---|---|
+| `GET /conversations` | ben | Yazışması açık eşleşmeler (claimed/approved/returned), son mesaja göre: `[{match_id, status, role, kind, title, last_body, last_at, last_mine, unread}]`. `unread` = son kendi mesajımdan sonra gelenler |
 | `GET /matches/{id}` | iki taraf | Yanıt role göre süzülür (`role`: owner/finder) |
 | `POST /matches/{id}/claim` `{message(≥10)}` | sahip | suggested → claimed (günde 5) |
 | `POST /matches/{id}/approve` | bulan | claimed → approved; aynı eşyanın diğer talepleri rejected |

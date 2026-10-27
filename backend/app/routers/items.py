@@ -108,7 +108,8 @@ def create_item(body: ItemIn, tasks: BackgroundTasks, user: User = Depends(curre
 
 
 def item_out(item: Item, matches: list[Match] | None = None) -> ItemOut:
-    matches = [m for m in (matches or []) if m.status != "rejected"]
+    matches = [m for m in (matches or []) if m.status != "rejected"
+               and (m.score >= settings.match_show_score or m.status != "suggested")]
     return ItemOut(
         id=item.id, kind=item.kind, status=item.status, category=item.category, title=item.title,
         description=item.description, color=item.color, brand=item.brand,

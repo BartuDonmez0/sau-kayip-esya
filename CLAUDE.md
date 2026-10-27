@@ -15,9 +15,10 @@ Kullanıcıya Türkçe yaz. Arayüz metinleri Türkçe. Kod tanımlayıcıları 
 | `backend/app/webhooks.py` | İmzalı giden webhook olayları |
 | `backend/app/seed.py` | Demo kullanıcı + ilanlar (`SEED_DEMO=true` ise boş DB'ye açılışta) |
 | `mobile/` | Expo (SDK 58) + Expo Router + TypeScript. iOS, Android ve web (React Native Web). |
-| `mobile/src/app/` | Ekranlar (dosya = route). `(tabs)/`: Ana Sayfa, Kaybettim, Buldum, İlanlarım |
-| `mobile/src/components/ui.tsx` | Tasarım sistemi bileşenleri (Tag, ScoreStamp, Sealed, Redacted, Step, Button...) |
-| `mobile/src/lib/constants.ts` | Renk paleti, fontlar, boşluk ölçüleri, kategori/renk/konum listeleri |
+| `mobile/src/app/` | Ekranlar (dosya = route). `(tabs)/`: Anasayfa, İlanlarım, Sohbet. Ayrı sayfa: `kaybettim`, `buldum`, `ayarlar` |
+| `mobile/src/components/ui.tsx` | Tasarım sistemi bileşenleri (Screen, Header, Card, ScoreRing, Sealed, Redacted, Step, Button...) |
+| `mobile/src/lib/theme.tsx` | Renk paleti, açık/koyu tema (`useTheme`) |
+| `mobile/src/lib/constants.ts` | Fontlar, boşluk ölçüleri, %70 gösterim eşiği, kategori/renk/konum listeleri |
 | `mobile/src/lib/responsive.ts` | Kırılımlar (sm <360, md <600, lg), yazı ölçeği, içerik genişliği |
 | `scripts/` | `kurulum.sh` / `kurulum.ps1` (tek komut kurulum), `adresler.sh` (erişim adresleri) |
 | `mobile/Dockerfile` + `nginx.conf` | Web derlemesi; `/api/` → backend proxy |
@@ -51,6 +52,7 @@ Backend kodu imaja kopyalanır: değişiklikten sonra `docker compose up -d --bu
 - Kişisel kanıt (isim/doğum tarihi/numara) olmadan skor en fazla %85; güçlü kanıtla en az %90. Bu sınırı gevşetme: genel benzerlik sahiplik kanıtı değildir.
 - Webhook gövdesine gizli bilgi, iletişim veya mesaj metni koyma.
 - Ekranda Alert yerine `lib/notify.ts` kullan (web'de Alert görünmez).
+- Renkler `useTheme()`'den gelir (koyu tema var); sabit renk yazma. Büyük harf için `caps()` (Türkçe i/ı).
 - Her ekran `Screen` içinde; başlıklar `Heading` (ekrana göre ölçeklenir). Sabit piksel genişlik verme; boşluklar `space`, dokunma alanı en az `TOUCH`. Küçük telefonda (`useLayout().compact`) sıkıştır, geniş ekranda içerik zaten 520 px'te ortalanır.
 
 ## Dikkat

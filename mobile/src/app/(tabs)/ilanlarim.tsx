@@ -1,11 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { RefreshControl, Text, View } from 'react-native';
+import { RefreshControl, Text } from 'react-native';
 
-import ItemTag from '@/components/ItemTag';
-import { Chips, Eyebrow, Heading, Notice, s, Screen } from '@/components/ui';
+import ItemCard from '@/components/ItemCard';
+import { Chips, Header, Notice, Screen, useStyles } from '@/components/ui';
 import { api, Item } from '@/lib/api';
-import { colors, space } from '@/lib/constants';
+import { SHOW_PERCENT } from '@/lib/constants';
 
 const FILTERS = [
   { key: 'all', label: 'Tümü' },
@@ -14,6 +14,7 @@ const FILTERS = [
 ];
 
 export default function MyItems() {
+  const st = useStyles();
   const [items, setItems] = useState<Item[]>([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(false);
@@ -38,15 +39,14 @@ export default function MyItems() {
   const shown = filter === 'all' ? items : items.filter((i) => i.kind === filter);
 
   return (
-    <Screen top refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <View style={{ gap: space.sm }}>
-        <Eyebrow>{items.length} ilan</Eyebrow>
-        <Heading>İlanlarım</Heading>
-      </View>
-      <Chips value={filter} onChange={setFilter} options={FILTERS} color={colors.ink} />
+    <Screen header={<Header title="İlanlarım" gear />} refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <Chips value={filter} onChange={setFilter} options={FILTERS} />
       {error ? <Notice tone="warn">{error}</Notice> : null}
-      {shown.length === 0 && !loading ? <Text style={s.muted}>Burada ilan yok.</Text> : null}
-      {shown.map((it) => <ItemTag key={it.id} item={it} />)}
+      {shown.length === 0 && !loading ? <Text style={st.muted}>Burada ilan yok.</Text> : null}
+      {shown.map((it) => <ItemCard key={it.id} item={it} />)}
+      <Text style={st.note}>
+        Yalnız %{SHOW_PERCENT} ve üzeri eşleşmeler gösterilir. Altındakiler ilanda “Aranıyor…” olarak kalır.
+      </Text>
     </Screen>
   );
 }

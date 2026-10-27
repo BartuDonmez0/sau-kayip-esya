@@ -74,6 +74,10 @@ export type Match = {
   can_message: boolean;
 };
 export type ChatMessage = { id: number; mine: boolean; sender: string; body: string; created_at: string };
+export type Conversation = {
+  match_id: number; status: Match['status']; role: Match['role']; kind: Kind; title: string;
+  last_body: string | null; last_at: string; last_mine: boolean; unread: number;
+};
 
 export const api = {
   login: (email: string, password: string) =>
@@ -98,6 +102,7 @@ export const api = {
   itemMatches: (id: number) => request<Match[]>(`/items/${id}/matches`),
   photoUrl: (id: number) => `${API_URL}/items/${id}/photo`,
 
+  conversations: () => request<Conversation[]>('/conversations'),
   match: (id: number) => request<Match>(`/matches/${id}`),
   claim: (id: number, message: string) => request<Match>(`/matches/${id}/claim`, json('POST', { message })),
   approve: (id: number) => request<Match>(`/matches/${id}/approve`, json('POST')),

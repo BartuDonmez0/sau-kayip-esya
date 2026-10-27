@@ -1,26 +1,4 @@
-// "Buluntu bürosu" paleti: kâğıt zemin, mürekkep metin, iki sinyal rengi.
-export const colors = {
-  paper: '#F5F1E8',
-  paperDeep: '#EAE3D3',
-  card: '#FFFDF8',
-  ink: '#15130F',
-  inkSoft: '#57514A', // kâğıt üstünde ~7:1 kontrast, güneşte okunur
-  rule: '#D3CAB6',
-  navy: '#12306B',
-  lost: '#D8431A',
-  lostSoft: '#F9DFD2',
-  found: '#167049',
-  foundSoft: '#D9ECDF',
-  danger: '#A61B1B',
-  backdrop: '#1E1B16', // web'de telefon çerçevesinin dışı
-  // eski adlar
-  primary: '#12306B',
-  primarySoft: '#E3E7EF',
-  text: '#15130F',
-  muted: '#57514A',
-  border: '#D3CAB6',
-  bg: '#F5F1E8',
-};
+// Renkler tema ile değişir: lib/theme.tsx (useTheme).
 
 /** 4'ün katları; tüm ekranlar bu ölçülerle hizalanır. */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 };
@@ -31,14 +9,18 @@ export const TOUCH = 48;
 /** Web'de geniş ekranda uygulama bu boyutta bir telefon çerçevesinde gösterilir. */
 export const PHONE = { width: 402, height: 874 };
 
+/** Eşleşme bu yüzdenin altındaysa gösterilmez (backend match_show_score ile aynı). */
+export const SHOW_PERCENT = 70;
+
+// Tek aile: Hanken Grotesk. Fraunces yalnız ana sayfadaki Kaybettim / Buldum kutularında.
 export const fonts = {
-  display: 'Fraunces_700Bold',
-  displaySemi: 'Fraunces_600SemiBold',
-  italic: 'Fraunces_600SemiBold_Italic',
-  body: 'SpaceGrotesk_400Regular',
-  medium: 'SpaceGrotesk_500Medium',
-  bold: 'SpaceGrotesk_700Bold',
+  body: 'HankenGrotesk_400Regular',
+  medium: 'HankenGrotesk_500Medium',
+  semi: 'HankenGrotesk_600SemiBold',
+  bold: 'HankenGrotesk_700Bold',
+  ticket: 'Fraunces_700Bold',
 };
+
 
 const MONTHS = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 const DAYS = ['PAZAR', 'PAZARTESİ', 'SALI', 'ÇARŞAMBA', 'PERŞEMBE', 'CUMA', 'CUMARTESİ'];

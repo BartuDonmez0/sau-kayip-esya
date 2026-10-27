@@ -124,6 +124,18 @@ class MessageOut(BaseModel):
     created_at: datetime
 
 
+class ConversationOut(BaseModel):
+    match_id: int
+    status: str
+    role: Literal["owner", "finder"]
+    kind: str  # benim ilanımın türü
+    title: str  # benim ilanımın başlığı
+    last_body: str | None = None
+    last_at: datetime
+    last_mine: bool = False
+    unread: int = 0
+
+
 class ClaimIn(BaseModel):
     message: str = Field(min_length=10, max_length=1000)
 

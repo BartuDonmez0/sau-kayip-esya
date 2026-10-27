@@ -25,6 +25,8 @@ class Settings(BaseSettings):
 
     # Bu skorun altındaki adaylar eşleşme olarak kaydedilmez.
     match_min_score: float = 0.50
+    # Kullanıcıya gösterilen öneri eşiği; altındaki ilan "Aranıyor…" olarak kalır.
+    match_show_score: float = 0.70
     max_items_per_day: int = 10
     max_claims_per_day: int = 5
 

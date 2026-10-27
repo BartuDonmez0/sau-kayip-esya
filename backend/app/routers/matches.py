@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..models import Item, Match, Message, User
-from ..schemas import ClaimIn, Contact, CounterpartItem, MatchOut, MessageIn, MessageOut
+from ..schemas import ClaimIn, Contact, ConversationOut, CounterpartItem, MatchOut, MessageIn, MessageOut
 from ..security import current_user
 from ..webhooks import emit, match_payload
 
@@ -58,6 +58,11 @@ def match_out(m: Match, user: User, db: Session | None = None) -> MatchOut:
     )
 
 
+def visible():
+    """Eşik altındaki öneriler gösterilmez; başlamış bir akış (talep, onay) eşikten bağımsız görünür."""
+    return or_(Match.score >= settings.match_show_score, Match.status != "suggested")
+
+
 def _get(db: Session, match_id: int, user: User) -> Match:
     m = db.get(Match, match_id)
     if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id):
@@ -71,11 +76,33 @@ def item_matches(item_id: int, user: User = Depends(current_user), db: Session =
     if item is None or item.owner_id != user.id:
         raise HTTPException(404, "İlan bulunamadı")
     q = select(Match).where(or_(Match.lost_item_id == item_id, Match.found_item_id == item_id),
-                            Match.status != "rejected")
+                            Match.status != "rejected", visible())
     if item.kind == "found":
         # Bulan kişi önerileri değil, gelen sahiplenme taleplerini görür.
         q = q.where(Match.status != "suggested")
     return [match_out(m, user) for m in db.scalars(q.order_by(Match.score.desc()))]
+
+
+@router.get("/conversations", response_model=list[ConversationOut])
+def conversations(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Yazışması açık eşleşmeler, son mesaja göre. Okunmamış = son kendi mesajımdan sonra gelenler."""
+    mine = select(Item.id).where(Item.owner_id == user.id)
+    ms = db.scalars(select(Match).where(
+        or_(Match.lost_item_id.in_(mine), Match.found_item_id.in_(mine)), Match.status.in_(CHAT_OPEN))).all()
+    out = []
+    for m in ms:
+        rows = db.scalars(select(Message).where(Message.match_id == m.id).order_by(Message.created_at)).all()
+        last = rows[-1] if rows else None
+        last_mine = max((i for i, r in enumerate(rows) if r.sender_id == user.id), default=-1)
+        unread = sum(1 for r in rows[last_mine + 1:] if r.sender_id != user.id)
+        mo = match_out(m, user)
+        mine_item = m.lost_item if mo.role == "owner" else m.found_item
+        out.append(ConversationOut(
+            match_id=m.id, status=m.status, role=mo.role, kind=mine_item.kind, title=mine_item.title,
+            last_body=last.body if last else None, last_at=last.created_at if last else m.claimed_at or m.created_at,
+            last_mine=bool(last and last.sender_id == user.id), unread=unread,
+        ))
+    return sorted(out, key=lambda c: c.last_at, reverse=True)
 
 
 @router.get("/matches/{match_id}", response_model=MatchOut)
