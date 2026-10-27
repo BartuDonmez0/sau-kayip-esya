@@ -39,6 +39,11 @@ export default function AdminMatchDetail() {
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={st.title}>{m.auto ? 'Otomatik eşleşti' : 'Eşik altında, aday'}</Text>
           <Text style={st.muted}>{m.reasons.join(' · ') || 'Gerekçe yok'}</Text>
+          {m.status === 'chatting' ? (
+            <Text style={{ fontFamily: fonts.semi, fontSize: 12.5, color: t.ink }}>
+              Onay: sahip {m.owner_ok ? '✓' : '…'} · bulan {m.finder_ok ? '✓' : '…'}
+            </Text>
+          ) : null}
         </View>
       </Card>
 

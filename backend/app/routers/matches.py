@@ -60,6 +60,8 @@ def match_out(m: Match, user: User, db: Session | None = None) -> MatchOut:
     return MatchOut(
         id=m.id, status=m.status, role=role, my_item_id=mine.id, other=counterpart, contact=contact,
         can_message=m.status in CHAT_OPEN,
+        my_ok=m.owner_ok if role == "owner" else m.finder_ok,
+        other_ok=m.finder_ok if role == "owner" else m.owner_ok,
         message_count=db.scalar(select(func.count()).select_from(Message).where(Message.match_id == m.id)) if db else 0,
         other_online=hub.online(other.owner_id),
     )
@@ -110,11 +112,19 @@ def reject(match_id: int, user: User = Depends(current_member), db: Session = De
 
 @router.post("/matches/{match_id}/approve", response_model=MatchOut)
 def approve(match_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """İki taraflı onay: her taraf kendi onayını verir; ikisi de onaylayınca eşleşme kesinleşir,
+    ad ve iletişim bilgileri karşılıklı açılır."""
     m = _get(db, match_id, user)
-    if m.found_item.owner_id != user.id:
-        raise HTTPException(403, "Teslimi yalnız bulan kişi onaylar")
     if m.status != "chatting":
         raise HTTPException(409, "Bu eşleşme onaylanamaz")
+    if role_of(m, user.id) == "owner":
+        m.owner_ok = True
+    else:
+        m.finder_ok = True
+    if not (m.owner_ok and m.finder_ok):
+        db.commit()
+        notify(m, "match.confirmed", user.id)
+        return match_out(m, user, db)
     m.status = "approved"
     m.lost_item.status = m.found_item.status = "matched"
     # Aynı eşya için açık kalan diğer eşleşmeler kapanır.

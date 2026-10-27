@@ -26,7 +26,7 @@ def _match(m: Match, db: Session) -> AdminMatch:
     last = db.scalar(select(Message.created_at).where(Message.match_id == m.id).order_by(Message.created_at.desc()).limit(1))
     return AdminMatch(
         id=m.id, status=m.status, score=m.score, percent=round(m.score * 100),
-        auto=m.score >= settings.auto_match_score, parts=m.breakdown.get("parts", {}),
+        auto=m.score >= settings.auto_match_score, owner_ok=m.owner_ok, finder_ok=m.finder_ok, parts=m.breakdown.get("parts", {}),
         reasons=m.breakdown.get("reasons", []), lost=_item(m.lost_item), found=_item(m.found_item),
         message_count=db.scalar(select(func.count()).select_from(Message).where(Message.match_id == m.id)),
         created_at=m.created_at, last_message_at=last,

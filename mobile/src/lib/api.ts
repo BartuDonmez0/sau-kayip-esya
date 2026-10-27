@@ -81,6 +81,8 @@ export type Match = {
   contact: { full_name: string; email: string; phone: string | null } | null;
   message_count: number;
   can_message: boolean;
+  my_ok: boolean;     // ben onayladım
+  other_ok: boolean;  // karşı taraf onayladı
   other_online: boolean;
 };
 export type ChatMessage = { id: number; mine: boolean; sender: string; body: string; created_at: string; read: boolean };
@@ -143,7 +145,7 @@ export type AdminItem = {
   owner_id: number; owner_name: string; owner_email: string; created_at: string;
 };
 export type AdminMatch = {
-  id: number; status: MatchStatus; score: number; percent: number; auto: boolean;
+  id: number; status: MatchStatus; score: number; percent: number; auto: boolean; owner_ok: boolean; finder_ok: boolean;
   parts: Record<string, number | null>; reasons: string[]; lost: AdminItem; found: AdminItem;
   message_count: number; created_at: string; last_message_at: string | null;
 };

@@ -20,7 +20,7 @@ from .config import settings
 
 log = logging.getLogger(__name__)
 
-EVENTS = {"match.created", "chat.rejected", "match.approved", "match.returned", "message.created"}
+EVENTS = {"match.created", "match.confirmed", "chat.rejected", "match.approved", "match.returned", "message.created"}
 
 
 def sign(body: bytes) -> str:
@@ -57,6 +57,7 @@ def match_payload(m) -> dict:
         "match_id": m.id,
         "status": m.status,
         "score_percent": round(m.score * 100),
+        "owner_ok": m.owner_ok, "finder_ok": m.finder_ok,
         "lost_item": {"id": m.lost_item.id, "title": m.lost_item.title, "category": m.lost_item.category},
         "found_item": {"id": m.found_item.id, "title": m.found_item.title, "category": m.found_item.category},
     }

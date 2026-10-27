@@ -13,7 +13,7 @@ const PRIVACY = 'Herkese açık ilan listesi yok: yalnız kendi ilanlarını ve 
 
 const HELP = 'Kaybettin mi? Ana sayfada Kaybettim → formu doldur, gizli bilgi kısmına yalnız senin bilebileceğin ayrıntıları yaz. '
   + 'Buldun mu? Buldum → fotoğraf çek, alanlar kendiliğinden dolar. Sistem iki ilanı arkada karşılaştırır; '
-  + 'eşleşme bulunca iki tarafa anonim sohbet açılır. Bulan kişi emin olunca teslimi onaylar, iletişim bilgileri açılır.';
+  + 'eşleşme bulunca iki tarafa anonim sohbet açılır. İki taraf da eşleşmeyi onaylayınca iletişim bilgileri açılır.';
 
 export default function Settings() {
   const { user, signOut } = useAuth();

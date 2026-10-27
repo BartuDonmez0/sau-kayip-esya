@@ -29,7 +29,7 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 |---|---|---|
 | `GET /matches/{id}` | iki taraf | Yanıt role göre süzülür (`role`: owner/finder) |
 | `POST /matches/{id}/reject` | iki taraf | chatting → rejected ("Benim değil") |
-| `POST /matches/{id}/approve` | bulan | chatting → approved; aynı eşyanın diğer açık eşleşmeleri rejected |
+| `POST /matches/{id}/approve` | iki taraf | Kendi onayını verir (`my_ok`). İkisi de onaylayınca chatting → approved, ad/iletişim açılır, aynı eşyanın diğer açık eşleşmeleri rejected. Tek onayda `match.confirmed` olayı |
 | `POST /matches/{id}/returned` | iki taraf | approved → returned; iki ilan da returned |
 | `GET /matches/{id}/messages` | iki taraf | `[{id, mine, sender, body, created_at, read}]`; gelenleri okundu işaretler |
 | `POST /matches/{id}/messages` `{body}` | iki taraf | Yalnız chatting/approved; dakikada 20 |
@@ -44,7 +44,7 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 ```
 İstemci ara sıra `ping` metni yollar; içerik önemsiz.
 
-`MatchOut` alanları: `status, role, my_item_id, other{...}, contact, message_count, can_message, other_online`. **Skor, yüzde ve gerekçe kullanıcı API'sinde yok.**
+`MatchOut` alanları: `status, role, my_item_id, other{...}, contact, message_count, can_message, my_ok, other_ok, other_online`. **Skor, yüzde ve gerekçe kullanıcı API'sinde yok.**
 
 Eşleşmeyi sistem kurar: skor ≥ `AUTO_MATCH_SCORE` (0.70) ise eşleşme doğrudan `chatting` olarak açılır; istek/kabul adımı yok.
 `other.description`, `other.has_photo`, `contact` sahibe yalnız onaydan sonra dolu gelir.
@@ -68,7 +68,7 @@ Giriş: `admin` / `ADMIN_PASSWORD` (varsayılan `admin`). Yönetici `/items` ve 
           "lost_item": {"id": 5, "title": "...", "category": "cuzdan"},
           "found_item": {"id": 1, "title": "...", "category": "cuzdan"}}}
 ```
-Olaylar: `match.created` (otomatik eşleşme, sohbet açıldı), `chat.rejected`, `match.approved`, `match.returned`, `message.created` (`data.message_id`, `data.from`: owner|finder; metin yok).
+Olaylar: `match.created` (otomatik eşleşme, sohbet açıldı), `match.confirmed` (bir taraf onayladı; gövdede `owner_ok`, `finder_ok`), `chat.rejected`, `match.approved`, `match.returned`, `message.created` (`data.message_id`, `data.from`: owner|finder; metin yok).
 
 Alıcıda doğrulama (Python):
 ```python

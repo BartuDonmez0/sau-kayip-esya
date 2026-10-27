@@ -19,12 +19,12 @@ Sakarya Üniversitesi içi kayıp eşya uygulaması. React Native (Expo): iOS, A
   | Tarih (bulunma ≥ kaybolma) | 0.05 |
 
   İsim + doğum tarihi eşleşirse skor en az %90 olur. Gizli ayrıntılar güçlü örtüşürse en fazla %95. Hiçbir kanıt yoksa en fazla %85: "siyah anahtar" benzerliği sahiplik kanıtı sayılmaz. Ayrıntı: [docs/eslestirme.md](docs/eslestirme.md).
-- **Hırsızlık önleme**: Kayıp sahibi eşleşmede bulunan eşyanın yalnız kategori, renk, yer ve tarihini görür. Bulan kişi sohbette sahibin gizli bilgisini görür, soru sorar ve elindeki eşyayla karşılaştırıp teslimi onaylar. Fotoğraf ve iletişim bilgisi ancak onaydan sonra açılır. Günlük ilan/sahiplenme sınırı ve giriş deneme sınırı var. Kayıt yalnız `@sakarya.edu.tr` / `@ogr.sakarya.edu.tr`.
+- **Hırsızlık önleme**: Kayıp sahibi eşleşmede bulunan eşyanın yalnız kategori, renk, yer ve tarihini görür. Bulan kişi sohbette sahibin gizli bilgisini görür, soru sorar ve elindeki eşyayla karşılaştırır. İki taraf da "eşleşme doğru" diye onaylamadan ad ve iletişim açılmaz. Fotoğraf ve iletişim bilgisi ancak onaydan sonra açılır. Günlük ilan/sahiplenme sınırı ve giriş deneme sınırı var. Kayıt yalnız `@sakarya.edu.tr` / `@ogr.sakarya.edu.tr`.
 - **DeepSeek anahtarı olmadan da çalışır**: OCR, renk, embedding yereldir; anahtar yoksa kategori anahtar kelimelerle tahmin edilir.
 
 ## Mesajlaşma ve webhook
 - Eşleşme kurulunca iki tarafa WhatsApp tarzı canlı sohbet açılır (WebSocket, okundu bilgisi, hazır cevaplar). Onaya kadar birbirlerini yalnız rolüyle ("Bulan kişi" / "Eşya sahibi") görürler; ad ve iletişim teslim onayından sonra açılır.
-- Olaylar `WEBHOOK_URLS` adreslerine POST edilir: `match.created`, `chat.rejected`, `match.approved`, `match.returned`, `message.created`.
+- Olaylar `WEBHOOK_URLS` adreslerine POST edilir: `match.created`, `match.confirmed`, `chat.rejected`, `match.approved`, `match.returned`, `message.created`.
 - Gövde imzalıdır: `X-Kayip-Signature: sha256=HMAC(WEBHOOK_SECRET, gövde)`. Gövdede gizli bilgi, iletişim ve mesaj metni yoktur.
 - Demo için ücretsiz alıcı: https://webhook.site adresinden bir URL alıp `.env` içine `WEBHOOK_URLS=...` yaz, `docker compose up -d`.
 

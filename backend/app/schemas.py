@@ -107,6 +107,8 @@ class MatchOut(BaseModel):
     contact: Contact | None = None
     message_count: int = 0
     can_message: bool = False
+    my_ok: bool = False     # ben eşleşmeyi onayladım
+    other_ok: bool = False  # karşı taraf onayladı
     other_online: bool = False
 
 
@@ -186,6 +188,8 @@ class AdminMatch(BaseModel):
     score: float
     percent: int
     auto: bool  # eşiği geçti, sistem otomatik eşleştirdi
+    owner_ok: bool
+    finder_ok: bool
     parts: dict[str, float | None]
     reasons: list[str]
     lost: AdminItem

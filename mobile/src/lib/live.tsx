@@ -27,8 +27,9 @@ const LiveContext = createContext<LiveState | null>(null);
 
 const EVENT_TEXT: Record<string, string> = {
   'match.created': 'Eşleşme bulundu, sohbet açıldı',
+  'match.confirmed': 'Karşı taraf eşleşmeyi onayladı',
   'chat.rejected': 'Sohbet kapatıldı',
-  'match.approved': 'Teslim onaylandı',
+  'match.approved': 'İki taraf da onayladı, iletişim açıldı',
   'match.returned': 'Eşya teslim edildi',
 };
 

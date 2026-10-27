@@ -148,7 +148,7 @@ export default function ChatScreen() {
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: space.md, paddingBottom: space.lg, gap: 4, maxWidth: 640, width: '100%', alignSelf: 'center' }}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-        <Intro owner={owner} title={m.other.title} category={CATEGORIES[m.other.category] ?? ''} status={m.status} />
+        <Intro owner={owner} title={m.other.title} category={CATEGORIES[m.other.category] ?? ''} status={m.status} mine={m.my_ok} />
 
         {/* Bulan kişi doğrulama için sahibin gizli bilgisini görür; sahibin kendisi görmez. */}
         {!owner && m.other.secret_details ? (
@@ -159,7 +159,7 @@ export default function ChatScreen() {
             </View>
             <Text style={{ fontFamily: fonts.semi, fontSize: 15.5, lineHeight: 22, color: t.onSeal }}>{m.other.secret_details}</Text>
             <Text style={{ fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, color: '#AEB8CC' }}>
-              💡 Söyleme, sor: “İçinde ne vardı?” Cevap bununla uyuşuyorsa teslimi onayla.
+              💡 Söyleme, sor: “İçinde ne vardı?” Cevap bununla uyuşuyorsa eşleşmeyi onayla.
             </Text>
           </View>
         ) : null}
@@ -200,16 +200,9 @@ export default function ChatScreen() {
 
       {/* Alt bölüm: durum çubuğu, hazır cevaplar, yazma kutusu */}
       <View style={{ backgroundColor: t.card, borderTopWidth: 1, borderColor: t.rule, paddingBottom: insets.bottom + space.sm }}>
-        {m.status === 'chatting' && !owner ? (
-          <DockBar text="Eşya bu kişiye mi ait?">
-            <Pill title="Değil" color={t.danger} ghost disabled={busy}
-              onPress={() => confirmAction('Sohbeti kapat', 'Bu eşleşme kapanacak, ilanın aramaya devam eder.', 'Kapat', () => act(() => api.reject(matchId)))} />
-            <Pill title="Teslimi onayla" color={t.found} disabled={busy} onPress={() => act(() => api.approve(matchId))} />
-          </DockBar>
-        ) : null}
-        {m.status === 'chatting' && owner ? (
-          <DockBar text="🔒 Bulan kişi onaylayınca iletişim bilgileri açılır." />
-        ) : null}
+        {m.status === 'chatting' ? <ConfirmDock m={m} busy={busy}
+          onConfirm={() => act(() => api.approve(matchId))}
+          onReject={() => confirmAction('Sohbeti kapat', 'Bu eşleşme kapanacak, ilanın aramaya devam eder.', 'Kapat', () => act(() => api.reject(matchId)))} /> : null}
         {m.status === 'approved' ? (
           <DockBar text={owner ? 'Eşyanı aldın mı?' : 'Eşyayı teslim ettin mi?'}>
             <Pill title={owner ? 'Teslim aldım' : 'Teslim ettim'} color={t.found} disabled={busy} onPress={() => act(() => api.returned(matchId))} />
@@ -255,13 +248,56 @@ export default function ChatScreen() {
   );
 }
 
-const STEPS = ['Konuş', 'Doğrula', 'Teslim et'];
+const STEPS = ['Konuş', 'Çift onay', 'Teslim et'];
 const STEP_OF: Record<string, number> = { chatting: 0, approved: 2, returned: 3 };
 
-/** Sohbetin başındaki kart: neden buradasın, sıradaki adım ne. */
-function Intro({ owner, title, category, status }: { owner: boolean; title: string; category: string; status: string }) {
+/**
+ * İki taraflı onay çubuğu. Her taraf "eşleşme doğru" der; ikisi de onaylayınca ad ve iletişim açılır.
+ * Karşı tarafın onayı burada görünür, böylece kimin beklediği belli olur.
+ */
+function ConfirmDock({ m, busy, onConfirm, onReject }: { m: Match; busy: boolean; onConfirm: () => void; onReject: () => void }) {
   const { t } = useTheme();
-  const step = STEP_OF[status] ?? 0;
+  const owner = m.role === 'owner';
+  const question = owner ? 'Bu senin eşyan mı?' : 'Eşya bu kişiye mi ait?';
+  const otherName = owner ? 'Bulan kişi' : 'Eşya sahibi';
+  return (
+    <View style={{ paddingHorizontal: space.md, paddingTop: 10, gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Tick ok={m.my_ok} label={m.my_ok ? 'Onayladın' : 'Senin onayın bekleniyor'} />
+        <Tick ok={m.other_ok} label={`${otherName} ${m.other_ok ? 'onayladı' : 'bekleniyor'}`} />
+      </View>
+      {m.my_ok ? (
+        <Text style={{ fontFamily: fonts.body, fontSize: 13.5, color: t.soft }}>
+          Onayın alındı. {otherName.toLocaleLowerCase('tr')} de onaylayınca iletişim bilgileri açılır.
+        </Text>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Text style={{ flex: 1, fontFamily: fonts.semi, fontSize: 13.5, color: t.ink }}>
+            {m.other_ok ? `${otherName} onayladı. Sen de onaylıyor musun?` : question}
+          </Text>
+          <Pill title="Değil" color={t.danger} ghost disabled={busy} onPress={onReject} />
+          <Pill title="Onayla" color={t.found} disabled={busy} onPress={onConfirm} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Tick({ ok, label }: { ok: boolean; label: string }) {
+  const { t } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 24, borderRadius: 12,
+      backgroundColor: ok ? t.foundSoft : t.bg, borderWidth: 1, borderColor: ok ? t.found : t.rule }}>
+      <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: ok ? t.foundInk : t.soft }}>{ok ? '✓' : '…'}</Text>
+      <Text style={{ fontFamily: fonts.semi, fontSize: 11.5, color: ok ? t.foundInk : t.soft }}>{label}</Text>
+    </View>
+  );
+}
+
+/** Sohbetin başındaki kart: neden buradasın, sıradaki adım ne. */
+function Intro({ owner, title, category, status, mine }: { owner: boolean; title: string; category: string; status: string; mine: boolean }) {
+  const { t } = useTheme();
+  const step = status === 'chatting' && mine ? 1 : STEP_OF[status] ?? 0;
   return (
     <View style={{ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.rule, padding: space.lg, gap: 12, alignItems: 'center' }}>
       <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: owner ? t.foundSoft : t.lostSoft, alignItems: 'center', justifyContent: 'center' }}>

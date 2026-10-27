@@ -10,7 +10,7 @@ import { useLive } from '@/lib/live';
 import { confirmAction, notify } from '@/lib/notify';
 import { useTheme } from '@/lib/theme';
 
-const STEPS = ['Eşleşme', 'Sohbet', 'Onay', 'Teslim'];
+const STEPS = ['Eşleşme', 'Sohbet', 'Çift onay', 'Teslim'];
 const STEP_OF: Record<string, number> = { chatting: 1, approved: 2, returned: 3 };
 
 /** Eşleşmenin bilgi kartı (sohbetin "i" düğmesi). Skor yok: eşleştirmeyi sistem yapar. */
@@ -108,8 +108,16 @@ export default function MatchDetail() {
         </View>
       ) : null}
 
-      {m.status === 'chatting' && !owner ? (
-        <Button title="Teslimi onayla" color={t.found} variant="ghost" loading={busy} onPress={() => act(() => api.approve(matchId))} />
+      {m.status === 'chatting' ? (
+        <Card style={{ gap: 10 }}>
+          <Eyebrow>İki taraflı onay</Eyebrow>
+          <Text style={st.body}>Sen: {m.my_ok ? '✓ onayladın' : 'bekleniyor'}  ·  {owner ? 'Bulan kişi' : 'Eşya sahibi'}: {m.other_ok ? '✓ onayladı' : 'bekleniyor'}</Text>
+          <Text style={st.note}>İkiniz de onaylayınca ad ve iletişim bilgileri açılır.</Text>
+          {!m.my_ok ? (
+            <Button title={owner ? 'Evet, bu benim eşyam' : 'Evet, sahibi bu kişi'} color={t.found} loading={busy}
+              onPress={() => act(() => api.approve(matchId))} />
+          ) : null}
+        </Card>
       ) : null}
       {m.status === 'chatting' ? (
         <Button title={owner ? 'Bu benim değil' : 'Sahibi bu değil'} variant="ghost" color={t.danger} disabled={busy}

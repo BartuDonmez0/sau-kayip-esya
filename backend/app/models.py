@@ -79,6 +79,9 @@ class Match(Base):
     # chatting -> approved -> returned ; chatting -> rejected. requested eski akıştan kalma.
     status: Mapped[str] = mapped_column(String(10), default="suggested")
     requested_by: Mapped[str | None] = mapped_column(String(6))  # owner | finder
+    # İki taraf da "bu eşleşme doğru" demeli; ikisi de onaylayınca approved olur.
+    owner_ok: Mapped[bool] = mapped_column(default=False)
+    finder_ok: Mapped[bool] = mapped_column(default=False)
     claim_message: Mapped[str | None] = mapped_column(Text)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

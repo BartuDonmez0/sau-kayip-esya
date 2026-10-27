@@ -38,7 +38,7 @@
 
 **Eşleştirme**: [eslestirme.md](eslestirme.md).
 
-**Sohbet ve teslim**: sistem eşiği geçen çifti kendisi eşleştirir ve anonim sohbeti açar (istek/kabul yok) → taraflar konuşur (WebSocket ile canlı, okundu bilgisi) → bulan kişi `approve` (aynı eşyanın diğer açık eşleşmeleri kapanır, fotoğraf ve iletişim açılır) → `returned`. İki taraf da `reject` ile sohbeti kapatabilir ("Benim değil").
+**Sohbet ve teslim**: sistem eşiği geçen çifti kendisi eşleştirir ve anonim sohbeti açar (istek/kabul yok) → taraflar konuşur (WebSocket ile canlı, okundu bilgisi) → iki taraf da `approve` (çift onay: `owner_ok` + `finder_ok`; aynı eşyanın diğer açık eşleşmeleri kapanır, fotoğraf ve iletişim açılır) → `returned`. İki taraf da `reject` ile sohbeti kapatabilir ("Benim değil").
 
 **Yönetici** (`routers/admin.py`): tüm kullanıcılar, ilanlar (gizli bilgi dahil), eşleşmeler (skor + bileşenler, adaylar dahil) ve sohbet dökümleri; salt okunur. Mobilde `app/admin/` sekmeleri.
 

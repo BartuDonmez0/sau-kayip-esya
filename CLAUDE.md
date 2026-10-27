@@ -53,7 +53,7 @@ Backend kodu imaja kopyalanır: değişiklikten sonra `docker compose up -d --bu
 - **Herkese açık ilan listesi yok.** Kimse "bulunanlar"a göz atamaz; kullanıcı yalnız kendi ilanlarını ve sistemin önerdiği eşleşmeleri görür. `/items` altına genel listeleme ucu ekleme.
 - `secret_details` ve `identifiers` hiçbir yanıtta karşı tarafa ham dönmez. İstisna: bulan kişi, sahiplenme talebi gelmişse sahibin `secret_details`'ini görür (doğrulamak için).
 - Fotoğraf yalnız ilan sahibine ve `approved`/`returned` eşleşmedeki karşı tarafa açılır (`GET /items/{id}/photo`). Yüklemede EXIF/GPS silinir (yeniden JPEG).
-- Akış: skor ≥ `AUTO_MATCH_SCORE` (0.70) ise eşleşme doğrudan `chatting` olarak kurulur (anonim sohbet açılır, iki tarafa bildirim); altı `suggested` kalır ve yalnız yönetici görür. `chatting → approved` (yalnız bulan kişi) `→ returned`; `chatting → rejected` ("Benim değil"). Mesaj yalnız `chatting`/`approved`'da.
+- Akış: skor ≥ `AUTO_MATCH_SCORE` (0.70) ise eşleşme doğrudan `chatting` olarak kurulur (anonim sohbet açılır, iki tarafa bildirim); altı `suggested` kalır ve yalnız yönetici görür. `chatting → approved` (iki taraflı onay: `owner_ok` ve `finder_ok` ikisi de true olunca) `→ returned`; `chatting → rejected` ("Benim değil"). Mesaj yalnız `chatting`/`approved`'da.
 - **Kullanıcıya skor, yüzde, gerekçe gösterme** (API'de de yok: `MatchOut`, `ChatSummary`, `ItemOut`). Skor ve bileşenleri yalnız `/admin/*`.
 - Yönetici ilan vermez, eşleşmeye taraf olmaz (`current_member` 403); yönetici uçları `current_admin`.
 - İletişim bilgisi (ad, e-posta, telefon) ve fotoğraf yalnız `approved` sonrası. Mesajlarda onaya kadar gönderen adı yerine rol yazılır.
