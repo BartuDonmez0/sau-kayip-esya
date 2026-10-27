@@ -100,6 +100,15 @@ TEST_ITEMS = [
         location_name="Kütüphane", event_date=d(1),
         description="Gri metal termos, siyah kapaklı, masada kalmış.",
         secret_details="Altına kedi çıkartması yapıştırılmış")),
+    # E: sohbette karşılaştırma senaryosu. test02 kaybetti, test01 buldu; ayrıntılar sohbette doğrulanır.
+    ("test02", "lost", dict(category="elektronik", title="Siyah USB bellek", color="siyah",
+        location_name="Mühendislik Fakültesi", event_date=d(0),
+        description="Siyah 64 GB USB bellek, bilgisayar laboratuvarında takılı kalmış olabilir.",
+        secret_details="Üzerine turuncu bant sardım, kapağı kayıp. İçinde bitirme_projesi klasörü var")),
+    ("test01", "found", dict(category="elektronik", title="USB bellek bulundu", color="siyah",
+        location_name="Mühendislik Fakültesi", event_date=d(0),
+        description="Bilgisayar laboratuvarında 3. sıradaki bilgisayarda takılı siyah USB bellek.",
+        secret_details="Turuncu bant sarılı, kapağı yok, 64 GB yazıyor")),
     # Eşleşmeyenler
     ("test01", "lost", dict(category="diger", title="Mor şemsiye", color="mor",
         location_name="Fen-Edebiyat Fakültesi", event_date=d(3),

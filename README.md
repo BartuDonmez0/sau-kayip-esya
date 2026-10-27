@@ -62,6 +62,7 @@ Uygulama ve API tüm ağ arayüzlerinde dinler (`BIND_IP=0.0.0.0`); DB yalnız b
 | Beyaz kulaklık (kanıt yok) | test01 | test02 | %85 | sohbet açık |
 | Öğrenci kartı (isim + doğum tarihi) | test02 | test03 | %99 | sohbet açık |
 | Gri termos (gizli ayrıntı: kedi çıkartması) | test03 | test01 | %99 | sohbet açık |
+| Siyah USB bellek (sohbette doğrulama senaryosu: turuncu bant, kapağı yok) | test02 | test01 | %92 | sohbet açık |
 | Mor şemsiye, gri sweatshirt (kayıp), gümüş saat (bulunan) | test01 / test03 | test03 | — | eşleşme yok |
 
 **Yönetici** `admin` / `admin` (`ADMIN_PASSWORD` ile değiştir): girişte doğrudan yönetim paneli açılır. Panel (sayılar, son sohbetler), Eşleşmeler (skor halkası, bileşenler, adaylar dahil, sohbet dökümü), Kullanıcılar (ilanları ve gizli bilgileri). Yönetici ilan veremez.
