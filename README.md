@@ -20,6 +20,12 @@ Sakarya Üniversitesi içi kayıp eşya uygulaması. React Native (Expo): iOS, A
 - **Hırsızlık önleme**: Kayıp sahibi eşleşmede bulunan eşyanın yalnız kategori, renk, yer ve tarihini görür. "Bu benim" derken kanıt mesajı yazar. Bulan kişi bu mesajı ve sahibin gizli bilgilerini elindeki eşyayla karşılaştırıp onaylar. Fotoğraf ve iletişim bilgisi ancak onaydan sonra açılır. Günlük ilan/sahiplenme sınırı ve giriş deneme sınırı var. Kayıt yalnız `@sakarya.edu.tr` / `@ogr.sakarya.edu.tr`.
 - **DeepSeek anahtarı olmadan da çalışır**: OCR, renk, embedding yereldir; anahtar yoksa kategori anahtar kelimelerle tahmin edilir.
 
+## Mesajlaşma ve webhook
+- Sahiplenme talebinden sonra bulan kişi ile sahibi eşleşme ekranından yazışır. Onaya kadar birbirlerini yalnız rolüyle ("Bulan kişi" / "Eşya sahibi") görür; ad ve iletişim onaydan sonra açılır.
+- Olaylar `WEBHOOK_URLS` adreslerine POST edilir: `match.created`, `match.claimed`, `match.approved`, `match.rejected`, `match.returned`, `message.created`.
+- Gövde imzalıdır: `X-Kayip-Signature: sha256=HMAC(WEBHOOK_SECRET, gövde)`. Gövdede gizli bilgi, iletişim ve mesaj metni yoktur.
+- Demo için ücretsiz alıcı: https://webhook.site adresinden bir URL alıp `.env` içine `WEBHOOK_URLS=...` yaz, `docker compose up -d`.
+
 ## Çalıştırma (Docker)
 ```sh
 cp .env.example .env            # POSTGRES_PASSWORD, JWT_SECRET doldur; isteğe bağlı DEEPSEEK_API_KEY

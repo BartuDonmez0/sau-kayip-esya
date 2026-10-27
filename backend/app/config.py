@@ -19,10 +19,18 @@ class Settings(BaseSettings):
     # Boş veritabanında demo kullanıcı ve ilanlarını otomatik ekler.
     seed_demo: bool = False
 
+    # Virgülle ayrılmış alıcı adresleri; boşsa webhook gönderilmez.
+    webhook_urls: str = ""
+    webhook_secret: str = "dev-webhook-secret"
+
     # Bu skorun altındaki adaylar eşleşme olarak kaydedilmez.
     match_min_score: float = 0.50
     max_items_per_day: int = 10
     max_claims_per_day: int = 5
+
+    @property
+    def webhook_url_list(self) -> list[str]:
+        return [u.strip() for u in self.webhook_urls.split(",") if u.strip()]
 
     @property
     def email_domains(self) -> list[str]:

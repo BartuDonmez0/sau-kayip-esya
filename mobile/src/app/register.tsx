@@ -33,7 +33,7 @@ export default function Register() {
       <View style={{ gap: 8 }}>
         <Eyebrow>Yeni kayıt</Eyebrow>
         <Text style={s.title}>
-          Büroya <Text style={{ fontFamily: fonts.italic, color: colors.navy }}>katıl.</Text>
+          Hesap <Text style={{ fontFamily: fonts.italic, color: colors.navy }}>oluştur.</Text>
         </Text>
       </View>
       <View style={{ gap: 18 }}>

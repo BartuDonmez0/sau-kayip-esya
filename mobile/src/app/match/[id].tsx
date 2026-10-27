@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 
 import AuthImage from '@/components/AuthImage';
+import Chat from '@/components/Chat';
 import { Button, Eyebrow, Facts, Notice, Redacted, s, Screen, ScoreStamp, Sealed, Tag } from '@/components/ui';
 import { api, Match } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, fonts, formatDate, STATUS_LABELS, ticketNo } from '@/lib/constants';
@@ -39,8 +40,8 @@ export default function MatchDetail() {
 
   return (
     <Screen>
-      <View style={{ gap: 6, marginTop: 4 }}>
-        <Eyebrow>Dosya {ticketNo(m.id)} · {STATUS_LABELS[m.status]}</Eyebrow>
+      <View style={{ gap: 6 }}>
+        <Eyebrow>Eşleşme {ticketNo(m.id)} · {STATUS_LABELS[m.status]}</Eyebrow>
         <Text style={s.title}>
           {owner ? 'Bu senin ' : 'Sahibi bu '}
           <Text style={{ fontFamily: fonts.italic, color: otherAccent }}>{owner ? 'eşyan' : 'kişi'}</Text> olabilir.
@@ -61,7 +62,7 @@ export default function MatchDetail() {
           {owner && !revealed ? (
             <View style={{ marginTop: 10, gap: 8 }}>
               <View style={{ height: 120, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
-                <Eyebrow color={colors.paper}>Fotoğraf mühürlü</Eyebrow>
+                <Eyebrow color={colors.paper}>Fotoğraf onaydan sonra açılır</Eyebrow>
               </View>
               <Redacted widths={[120, 60, 90, 140, 70]} height={10} />
             </View>
@@ -99,7 +100,7 @@ export default function MatchDetail() {
 
       {owner && m.status === 'suggested' ? (
         <View style={{ gap: 14 }}>
-          <Sealed title="Kanıtın · yalnız bulan kişi okur">
+          <Sealed title="Kanıtın · yalnız bulan kişi görür">
             <Text style={{ fontFamily: fonts.displaySemi, fontSize: 18, color: colors.paper }}>Bunun senin olduğunu nereden bilsin?</Text>
             <TextInput value={message} onChangeText={setMessage} multiline maxLength={1000}
               placeholder="İçinde Ziraat kartım ve vesikalığım var, iç cebinde yırtık var."
@@ -148,11 +149,15 @@ export default function MatchDetail() {
         </View>
       ) : null}
 
+      {m.status !== 'suggested' && m.status !== 'rejected' ? (
+        <Chat matchId={m.id} canSend={m.can_message} accent={otherAccent} />
+      ) : null}
+
       {m.status === 'approved' ? (
         <Button title={owner ? 'Eşyamı teslim aldım' : 'Eşyayı teslim ettim'} color={colors.found} loading={busy}
           onPress={() => act(() => api.returned(matchId))} />
       ) : null}
-      {m.status === 'returned' ? <Notice tone="success">Dosya kapandı: eşya sahibine ulaştı.</Notice> : null}
+      {m.status === 'returned' ? <Notice tone="success">Eşya sahibine teslim edildi.</Notice> : null}
       {m.status === 'rejected' ? <Notice tone="warn">Bu eşleşme kapatıldı.</Notice> : null}
     </Screen>
   );

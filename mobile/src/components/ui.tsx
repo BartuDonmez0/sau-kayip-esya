@@ -3,12 +3,20 @@ import {
   ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
 
-import { SealIcon } from '@/components/icons';
-import { colors, fonts } from '@/lib/constants';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export function Screen({ children, refresh }: { children: ReactNode; refresh?: React.ReactElement<any> }) {
+import { SealIcon } from '@/components/icons';
+import { colors, fonts, space, TOUCH } from '@/lib/constants';
+
+/**
+ * Tüm ekranların kabı. `top`: üstte başlık çubuğu olmayan ekranlar (sekmeler, giriş) çentik/durum
+ * çubuğu kadar aşağıdan başlar.
+ */
+export function Screen({ children, refresh, top }: { children: ReactNode; refresh?: React.ReactElement<any>; top?: boolean }) {
+  const insets = useSafeAreaInsets();
   return (
-    <ScrollView style={{ backgroundColor: colors.paper }} contentContainerStyle={s.screen}
+    <ScrollView style={{ flex: 1, backgroundColor: colors.paper }}
+      contentContainerStyle={[s.screen, { paddingTop: (top ? insets.top : 0) + space.xl }]}
       keyboardShouldPersistTaps="handled" refreshControl={refresh}>
       {children}
     </ScrollView>
@@ -192,19 +200,19 @@ export function Facts({ rows }: { rows: [string, string | null | undefined][] })
 }
 
 export const s = StyleSheet.create({
-  screen: { padding: 20, gap: 22, paddingBottom: 56, maxWidth: 560, width: '100%', alignSelf: 'center' },
+  screen: { paddingHorizontal: space.xl, paddingBottom: space.xxl * 2, gap: space.xl },
   eyebrow: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, textTransform: 'uppercase' },
-  button: { height: 52, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  button: { minHeight: TOUCH + 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonShadow: { position: 'absolute', top: 3, left: 3, right: -3, bottom: -3 },
   buttonText: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.4 },
   hint: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSoft, lineHeight: 17 },
   input: {
-    borderBottomWidth: 1.5, borderColor: colors.ink, paddingVertical: 10, fontSize: 17,
+    borderBottomWidth: 1.5, borderColor: colors.ink, minHeight: TOUCH, paddingVertical: space.sm, fontSize: 17,
     fontFamily: fonts.medium, color: colors.ink,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, minHeight: 40,
     borderWidth: 1, borderColor: colors.ink,
   },
   chipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
@@ -212,11 +220,11 @@ export const s = StyleSheet.create({
   tag: { flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.ink },
   tagStripe: { width: 30, alignItems: 'center', paddingTop: 14 },
   tagHole: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.ink },
-  tagBody: { flex: 1, padding: 14, gap: 4 },
+  tagBody: { flex: 1, padding: space.lg, gap: space.xs },
   stamp: { borderWidth: 2.5, padding: 3, transform: [{ rotate: '-12deg' }], backgroundColor: 'rgba(251,249,244,0.85)' },
   stampInner: { flex: 1, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  sealed: { backgroundColor: colors.ink, padding: 16, gap: 10 },
-  notice: { borderLeftWidth: 4, backgroundColor: colors.paperDeep, padding: 12 },
+  sealed: { backgroundColor: colors.ink, padding: space.lg, gap: space.md },
+  notice: { borderLeftWidth: 4, backgroundColor: colors.paperDeep, padding: space.md },
   title: { fontFamily: fonts.display, fontSize: 28, color: colors.ink, lineHeight: 32 },
   serif: { fontFamily: fonts.displaySemi, fontSize: 19, color: colors.ink, lineHeight: 24 },
   body: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 21 },

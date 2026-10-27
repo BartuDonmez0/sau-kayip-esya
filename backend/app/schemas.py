@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
@@ -108,6 +108,20 @@ class MatchOut(BaseModel):
     other: CounterpartItem
     claim_message: str | None = None
     contact: Contact | None = None
+    message_count: int = 0
+    can_message: bool = False
+
+
+class MessageIn(BaseModel):
+    body: str = Field(min_length=1, max_length=1000)
+
+
+class MessageOut(BaseModel):
+    id: int
+    mine: bool
+    sender: str  # onaydan önce rol, sonra ad
+    body: str
+    created_at: datetime
 
 
 class ClaimIn(BaseModel):

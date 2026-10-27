@@ -24,6 +24,14 @@ export const TagIcon = ({ size = 24, color }: P) => (
   </Svg>
 );
 
+export const HomeIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M3 11 12 4l9 7" {...stroke(color)} />
+    <Path d="M5.5 9.5V20h13V9.5" {...stroke(color)} />
+    <Rect x={10} y={14} width={4} height={6} {...stroke(color)} />
+  </Svg>
+);
+
 export const SealIcon = ({ size = 16, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">
     <Rect x={5} y={10} width={14} height={11} rx={2} {...stroke(color)} />

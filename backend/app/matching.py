@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .models import Item, Match
+from .webhooks import emit, match_payload
 
 WEIGHTS = {
     "semantic": 0.35, "identifiers": 0.30, "category": 0.15,
@@ -159,7 +160,7 @@ def run_matching(db: Session, item_id: int) -> int:
         ).all()
         candidates.update({cand.id: (cand, 1 - dist) for cand, dist in overlap})
 
-    saved = 0
+    created: list[Match] = []
     for cand, cosine in candidates.values():
         lost, found = (item, cand) if item.kind == "lost" else (cand, item)
         score, breakdown = score_pair(lost, found, cosine)
@@ -168,12 +169,15 @@ def run_matching(db: Session, item_id: int) -> int:
         existing = db.scalar(select(Match).where(
             Match.lost_item_id == lost.id, Match.found_item_id == found.id))
         if existing is None:
-            db.add(Match(lost_item_id=lost.id, found_item_id=found.id, score=score, breakdown=breakdown))
-            saved += 1
+            m = Match(lost_item_id=lost.id, found_item_id=found.id, score=score, breakdown=breakdown)
+            db.add(m)
+            created.append(m)
         elif existing.status == "suggested":
             existing.score, existing.breakdown = score, breakdown
     db.commit()
-    return saved
+    for m in created:
+        emit("match.created", match_payload(m))
+    return len(created)
 
 
 def _haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> float:

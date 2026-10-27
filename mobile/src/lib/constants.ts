@@ -1,25 +1,35 @@
 // "Buluntu bürosu" paleti: kâğıt zemin, mürekkep metin, iki sinyal rengi.
 export const colors = {
-  paper: '#F3EFE6',
-  paperDeep: '#E9E2D2',
-  card: '#FBF9F4',
-  ink: '#1A1814',
-  inkSoft: '#5E574B',
-  rule: '#D5CDBB',
-  navy: '#0E2A5C',
-  lost: '#D9481C',
-  lostSoft: '#F8E0D4',
-  found: '#1F6B4A',
-  foundSoft: '#DCEBE1',
+  paper: '#F5F1E8',
+  paperDeep: '#EAE3D3',
+  card: '#FFFDF8',
+  ink: '#15130F',
+  inkSoft: '#57514A', // kâğıt üstünde ~7:1 kontrast, güneşte okunur
+  rule: '#D3CAB6',
+  navy: '#12306B',
+  lost: '#D8431A',
+  lostSoft: '#F9DFD2',
+  found: '#167049',
+  foundSoft: '#D9ECDF',
   danger: '#A61B1B',
+  backdrop: '#1E1B16', // web'de telefon çerçevesinin dışı
   // eski adlar
-  primary: '#0E2A5C',
+  primary: '#12306B',
   primarySoft: '#E3E7EF',
-  text: '#1A1814',
-  muted: '#5E574B',
-  border: '#D5CDBB',
-  bg: '#F3EFE6',
+  text: '#15130F',
+  muted: '#57514A',
+  border: '#D3CAB6',
+  bg: '#F5F1E8',
 };
+
+/** 4'ün katları; tüm ekranlar bu ölçülerle hizalanır. */
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 };
+
+/** En küçük dokunma alanı (Apple 44pt, Material 48dp). */
+export const TOUCH = 48;
+
+/** Web'de geniş ekranda uygulama bu boyutta bir telefon çerçevesinde gösterilir. */
+export const PHONE = { width: 402, height: 874 };
 
 export const fonts = {
   display: 'Fraunces_700Bold',
@@ -38,7 +48,7 @@ export function todayStamp(): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} · ${DAYS[d.getDay()]}`;
 }
 
-export const ticketNo = (id: number) => `NO.${String(id).padStart(4, '0')}`;
+export const ticketNo = (id: number) => `#${String(id).padStart(4, '0')}`;
 
 export const CATEGORIES: Record<string, string> = {
   cuzdan: 'Cüzdan',
@@ -94,7 +104,7 @@ export const STATUS_LABELS: Record<string, string> = {
   matched: 'Eşleşti',
   returned: 'Teslim edildi',
   closed: 'Kapatıldı',
-  suggested: 'Öneri',
+  suggested: 'Olası eşleşme',
   claimed: 'Sahiplenme talebi',
   approved: 'Onaylandı',
   rejected: 'Reddedildi',

@@ -15,16 +15,19 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Item, Match, User
-from ..schemas import ClaimIn, Contact, CounterpartItem, MatchOut
+from ..models import Item, Match, Message, User
+from ..schemas import ClaimIn, Contact, CounterpartItem, MatchOut, MessageIn, MessageOut
 from ..security import current_user
+from ..webhooks import emit, match_payload
 
 router = APIRouter(tags=["matches"])
 
 REVEALED = ("approved", "returned")
+# Yazışma sahiplenme talebiyle açılır: bulan kişi onaylamadan önce soru sorabilsin.
+CHAT_OPEN = ("claimed", "approved", "returned")
 
 
-def match_out(m: Match, user: User) -> MatchOut:
+def match_out(m: Match, user: User, db: Session | None = None) -> MatchOut:
     role = "owner" if m.lost_item.owner_id == user.id else "finder"
     mine, other = (m.lost_item, m.found_item) if role == "owner" else (m.found_item, m.lost_item)
     revealed = m.status in REVEALED
@@ -50,6 +53,8 @@ def match_out(m: Match, user: User) -> MatchOut:
         reasons=m.breakdown.get("reasons", []), role=role, my_item_id=mine.id,
         other=counterpart, claim_message=m.claim_message if role == "finder" or m.status != "suggested" else None,
         contact=contact,
+        can_message=m.status in ("claimed", "approved"),
+        message_count=db.scalar(select(func.count()).select_from(Message).where(Message.match_id == m.id)) if db else 0,
     )
 
 
@@ -75,7 +80,7 @@ def item_matches(item_id: int, user: User = Depends(current_user), db: Session =
 
 @router.get("/matches/{match_id}", response_model=MatchOut)
 def get_match(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return match_out(_get(db, match_id, user), user)
+    return match_out(_get(db, match_id, user), user, db)
 
 
 @router.post("/matches/{match_id}/claim", response_model=MatchOut)
@@ -92,7 +97,8 @@ def claim(match_id: int, body: ClaimIn, user: User = Depends(current_user), db: 
         raise HTTPException(429, "Günlük sahiplenme sınırına ulaştın")
     m.status, m.claim_message, m.claimed_at = "claimed", body.message.strip(), datetime.now(timezone.utc)
     db.commit()
-    return match_out(m, user)
+    emit("match.claimed", match_payload(m))
+    return match_out(m, user, db)
 
 
 @router.post("/matches/{match_id}/approve", response_model=MatchOut)
@@ -110,7 +116,8 @@ def approve(match_id: int, user: User = Depends(current_user), db: Session = Dep
             Match.id != m.id, Match.status.in_(["suggested", "claimed"]))):
         other.status = "rejected"
     db.commit()
-    return match_out(m, user)
+    emit("match.approved", match_payload(m))
+    return match_out(m, user, db)
 
 
 @router.post("/matches/{match_id}/reject", response_model=MatchOut)
@@ -120,7 +127,8 @@ def reject(match_id: int, user: User = Depends(current_user), db: Session = Depe
         raise HTTPException(409, "Bu eşleşme reddedilemez")
     m.status = "rejected"
     db.commit()
-    return match_out(m, user)
+    emit("match.rejected", match_payload(m))
+    return match_out(m, user, db)
 
 
 @router.post("/matches/{match_id}/returned", response_model=MatchOut)
@@ -131,4 +139,38 @@ def returned(match_id: int, user: User = Depends(current_user), db: Session = De
     m.status = "returned"
     m.lost_item.status = m.found_item.status = "returned"
     db.commit()
-    return match_out(m, user)
+    emit("match.returned", match_payload(m))
+    return match_out(m, user, db)
+
+
+def _sender_label(m: Match, sender_id: int) -> str:
+    owner = sender_id == m.lost_item.owner_id
+    if m.status in REVEALED:
+        return (m.lost_item.owner if owner else m.found_item.owner).full_name
+    return "Eşya sahibi" if owner else "Bulan kişi"
+
+
+@router.get("/matches/{match_id}/messages", response_model=list[MessageOut])
+def list_messages(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    m = _get(db, match_id, user)
+    rows = db.scalars(select(Message).where(Message.match_id == m.id).order_by(Message.created_at)).all()
+    return [MessageOut(id=r.id, mine=r.sender_id == user.id, sender=_sender_label(m, r.sender_id),
+                       body=r.body, created_at=r.created_at) for r in rows]
+
+
+@router.post("/matches/{match_id}/messages", response_model=MessageOut)
+def send_message(match_id: int, body: MessageIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    m = _get(db, match_id, user)
+    if m.status not in ("claimed", "approved"):
+        raise HTTPException(409, "Mesajlaşma sahiplenme talebinden sonra açılır")
+    minute_ago = datetime.now(timezone.utc) - timedelta(minutes=1)
+    recent = db.scalar(select(func.count()).select_from(Message).where(
+        Message.sender_id == user.id, Message.created_at >= minute_ago))
+    if recent >= 20:
+        raise HTTPException(429, "Çok hızlı mesaj gönderiyorsun")
+    msg = Message(match_id=m.id, sender_id=user.id, body=body.body.strip())
+    db.add(msg)
+    db.commit()
+    emit("message.created", {**match_payload(m), "message_id": msg.id,
+                             "from": "owner" if user.id == m.lost_item.owner_id else "finder"})
+    return MessageOut(id=msg.id, mine=True, sender=_sender_label(m, user.id), body=msg.body, created_at=msg.created_at)

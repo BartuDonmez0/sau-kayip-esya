@@ -70,7 +70,10 @@ export type Match = {
   };
   claim_message: string | null;
   contact: { full_name: string; email: string; phone: string | null } | null;
+  message_count: number;
+  can_message: boolean;
 };
+export type ChatMessage = { id: number; mine: boolean; sender: string; body: string; created_at: string };
 
 export const api = {
   login: (email: string, password: string) =>
@@ -100,4 +103,6 @@ export const api = {
   approve: (id: number) => request<Match>(`/matches/${id}/approve`, json('POST')),
   reject: (id: number) => request<Match>(`/matches/${id}/reject`, json('POST')),
   returned: (id: number) => request<Match>(`/matches/${id}/returned`, json('POST')),
+  messages: (id: number) => request<ChatMessage[]>(`/matches/${id}/messages`),
+  sendMessage: (id: number, body: string) => request<ChatMessage>(`/matches/${id}/messages`, json('POST', { body })),
 };

@@ -6,7 +6,7 @@ import { LuggageTag } from '@/components/icons';
 import { Button, Eyebrow, Field, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { colors, fonts } from '@/lib/constants';
+import { colors, fonts, space } from '@/lib/constants';
 import { notify } from '@/lib/notify';
 
 export default function Login() {
@@ -29,10 +29,10 @@ export default function Login() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.paper }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen>
-        <View style={{ marginTop: 48, flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Screen top>
+        <View style={{ marginTop: space.xxl, flexDirection: 'row', justifyContent: 'space-between' }}>
           <View style={{ flex: 1, gap: 14 }}>
-            <Eyebrow>SAÜ · Kayıp & Buluntu Bürosu</Eyebrow>
+            <Eyebrow>Sakarya Üniversitesi · Kayıp Eşya</Eyebrow>
             <Text style={{ fontFamily: fonts.display, fontSize: 40, lineHeight: 42, color: colors.ink }}>
               Kaybolan her şey{' '}
               <Text style={{ fontFamily: fonts.italic, color: colors.lost }}>birine</Text> aittir.

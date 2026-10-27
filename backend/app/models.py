@@ -81,3 +81,14 @@ class Match(Base):
 
     lost_item: Mapped[Item] = relationship(foreign_keys=[lost_item_id])
     found_item: Mapped[Item] = relationship(foreign_keys=[found_item_id])
+
+
+class Message(Base):
+    """Eşleşme içi yazışma. Sahiplenme talebinden itibaren açılır; onaya kadar taraflar
+    birbirini yalnız rolüyle ("Bulan kişi" / "Eşya sahibi") görür."""
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

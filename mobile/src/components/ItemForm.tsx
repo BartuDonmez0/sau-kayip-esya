@@ -25,18 +25,18 @@ const COPY = {
     eyebrow: 'Kayıp ilanı',
     headline: ['Neyi', 'kaybettin?'],
     where: 'Nerede, ne zaman?',
-    secretTitle: 'Mühürlü · yalnız eşleştirme okur',
+    secretTitle: 'Gizli bilgi · kimse görmez',
     secretPlaceholder: 'Ayşe Kaya, 12.03.2004 · öğrenci kartı + 2 banka kartı',
-    submit: 'Kayıp ilanını bırak',
+    submit: 'Kayıp ilanı ver',
   },
   found: {
     color: colors.found,
-    eyebrow: 'Buluntu kaydı',
+    eyebrow: 'Bulunan eşya',
     headline: ['Ne', 'buldun?'],
     where: 'Nerede, ne zaman buldun?',
-    secretTitle: 'Mühürlü · sahibini doğrulamak için',
+    secretTitle: 'Gizli not · sahibini doğrulamak için',
     secretPlaceholder: 'İçinde Ziraat kartı ve vesikalık var',
-    submit: 'Buluntuyu kaydet',
+    submit: 'Bulunan eşyayı bildir',
   },
 } as const;
 
@@ -124,8 +124,8 @@ export default function ItemForm({ kind }: { kind: Kind }) {
   }
 
   return (
-    <Screen>
-      <View style={{ marginTop: 28, gap: 8 }}>
+    <Screen top>
+      <View style={{ gap: 8 }}>
         <Eyebrow color={copy.color}>{copy.eyebrow}</Eyebrow>
         <Text style={[s.title, { fontSize: 36, lineHeight: 38 }]}>
           {copy.headline[0]} <Text style={{ fontFamily: fonts.italic, color: copy.color }}>{copy.headline[1]}</Text>
@@ -171,7 +171,7 @@ export default function ItemForm({ kind }: { kind: Kind }) {
         <Chips color={copy.color} value={daysAgo} onChange={setDaysAgo} options={DATE_OPTIONS} />
       </Step>
 
-      <Step n="04" title="Gizli kanıt">
+      <Step n="04" title="Gizli bilgi">
         <Sealed title={copy.secretTitle}>
           <TextInput value={secret} onChangeText={setSecret} multiline maxLength={1000}
             placeholder={copy.secretPlaceholder} placeholderTextColor="#8C8576"
@@ -196,7 +196,7 @@ function Readout({ analyzing, upload, accent }: { analyzing: boolean; upload: Up
         ['kişisel bilgi', upload!.private_info_found
           ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Redacted widths={Array.from({ length: Math.min(upload!.private_info_found, 4) }, (_, i) => [46, 30, 58, 38][i])} height={11} />
-              <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.ink }}>{upload!.private_info_found} öğe mühürlendi</Text>
+              <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.ink }}>{upload!.private_info_found} bilgi gizlendi</Text>
             </View>
           : 'okunmadı'],
         ['analiz', upload!.source === 'deepseek' ? 'OCR + DeepSeek' : 'OCR (yerel)'],

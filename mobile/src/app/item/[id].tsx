@@ -56,7 +56,7 @@ export default function ItemDetail() {
 
       <Tag accent={accent}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Eyebrow color={accent}>{isLost ? 'Kayıp' : 'Buluntu'} · {ticketNo(item.id)}</Eyebrow>
+          <Eyebrow color={accent}>{isLost ? 'Kayıp' : 'Bulunan'} · {ticketNo(item.id)}</Eyebrow>
           <Eyebrow>{STATUS_LABELS[item.status]}</Eyebrow>
         </View>
         <Text style={[s.title, { marginTop: 4 }]}>{item.title}</Text>
@@ -74,7 +74,7 @@ export default function ItemDetail() {
       </Tag>
 
       {item.secret_details ? (
-        <Sealed title="Mühürlü · yalnız sen görürsün">
+        <Sealed title="Gizli bilgi · yalnız sen görürsün">
           <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.paper }}>{item.secret_details}</Text>
         </Sealed>
       ) : null}
