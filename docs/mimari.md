@@ -28,8 +28,9 @@
 - **User**: e-posta (yalnız `ALLOWED_EMAIL_DOMAINS`), bcrypt şifre, ad, telefon.
 - **Upload**: form gönderilmeden önce yüklenen fotoğraf + analiz sonucu (OCR metni dahil). İstemciye yalnız kişisel bilgi içermeyen öneri döner.
 - **Item**: `kind` lost|found, `status` open|matched|returned|closed, kategori, başlık, açıklama, renk, marka, yer (ad ve/veya lat/lng), tarih, fotoğraf yolu, `secret_details` (kullanıcının yazdığı gizli bilgi), `identifiers` (JSONB: `w:isim`, `d:YYYYAAGG`, `n:numara`), `embedding vector(384)` + HNSW indeksi.
-- **Match**: lost↔found çifti, skor, `breakdown` (bileşenler + gerekçeler), `status` suggested → claimed → approved → returned (ya da rejected), sahibin kanıt mesajı.
-- **Message**: eşleşme içi yazışma.
+- **Match**: lost↔found çifti, skor, `breakdown` (bileşenler + gerekçeler), `status` suggested → requested → chatting → approved → returned (ya da rejected), isteğin ilk mesajı (`claim_message`).
+- **Match.requested_by**: isteği kimin gönderdiği (owner|finder).
+- **Message**: eşleşme içi yazışma, `read_at` (okundu bilgisi).
 
 ## İstek akışları
 **Fotoğraf yükleme** (`POST /uploads`): boyut sınırı → Pillow ile aç, EXIF'e göre döndür, 1600 px'e küçült, JPEG olarak yeniden kodla (EXIF/GPS silinir) → `ai.analyze_photo` (renk + OCR + DeepSeek) → `Upload` kaydı → öneri döner.
@@ -38,7 +39,9 @@
 
 **Eşleştirme**: [eslestirme.md](eslestirme.md).
 
-**Sahiplenme**: sahip `claim` (kanıt mesajı, günlük sınır) → bulan kişi sahibin gizli bilgisini + mesajı görür, yazışabilir → `approve` (aynı eşyanın diğer talepleri reddedilir, fotoğraf ve iletişim açılır) → `returned`.
+**Sohbet ve teslim**: taraflardan biri `request` (ilk mesaj; sahip eşyanın kendisine ait olduğunu gösteren ayrıntı yazar) → karşı taraf `accept` ya da `reject` → sohbet (WebSocket ile canlı, okundu bilgisi) → bulan kişi `approve` (aynı eşyanın diğer açık eşleşmeleri kapanır, fotoğraf ve iletişim açılır) → `returned`.
+
+**Canlı kanal** (`realtime.py`): her istemci `/ws?token=` ile bağlanır; uç noktalar durum değişince ve mesajda `hub.publish` ile iki tarafa olay iter. Senkron uçlar thread havuzunda çalıştığı için gönderim `run_coroutine_threadsafe` ile olay döngüsüne bırakılır. nginx `/api/ws`'yi Upgrade başlıklarıyla geçirir.
 
 ## Kimlik doğrulama
 JWT (HS256, 7 gün), `Authorization: Bearer`. Mobil token'ı SecureStore'da, web'de localStorage'da tutar. Giriş: e-posta başına 15 dk'da 5 hatalı deneme (bellek içi; çok süreçte paylaşılmaz).

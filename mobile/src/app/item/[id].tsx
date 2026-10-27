@@ -80,10 +80,10 @@ export default function ItemDetail() {
       ) : null}
 
       <View style={{ borderBottomWidth: 1.5, borderColor: colors.ink, paddingBottom: 6 }}>
-        <Text style={s.serif}>{isLost ? 'Olası eşleşmeler' : 'Sahiplenme talepleri'}</Text>
+        <Text style={s.serif}>Eşleşmeler</Text>
       </View>
       {matches.length === 0 ? (
-        <Text style={s.muted}>{isLost ? 'Henüz eşleşme yok.' : 'Henüz talep yok.'}</Text>
+        <Text style={s.muted}>Henüz eşleşme yok.</Text>
       ) : null}
       {matches.map((m) => (
         <Pressable key={m.id} onPress={() => router.push({ pathname: '/match/[id]', params: { id: String(m.id) } })}>

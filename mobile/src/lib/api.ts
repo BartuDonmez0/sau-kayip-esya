@@ -12,10 +12,19 @@ function resolveApiUrl(): string {
 
 export const API_URL = resolveApiUrl();
 
+/** Canlı kanal adresi. Web derlemesinde API göreli (/api) olduğu için sayfanın adresinden kurulur. */
+export function wsUrl(): string {
+  const base = API_URL.startsWith('/') && typeof window !== 'undefined'
+    ? `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}${API_URL}`
+    : API_URL.replace(/^http/, 'ws');
+  return `${base}/ws?token=${encodeURIComponent(token ?? '')}`;
+}
+
 let token: string | null = null;
 export const setToken = (t: string | null) => {
   token = t;
 };
+export const getToken = () => token;
 export const authHeaders = (): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 
 export class ApiError extends Error {
@@ -61,19 +70,27 @@ export type ItemInput = {
   location_name: string | null; lat: number | null; lng: number | null; event_date: string;
   upload_id: string | null; secret_details: string;
 };
+export type MatchStatus = 'suggested' | 'requested' | 'chatting' | 'approved' | 'rejected' | 'returned';
 export type Match = {
-  id: number; status: 'suggested' | 'claimed' | 'approved' | 'rejected' | 'returned';
+  id: number; status: MatchStatus;
   score: number; percent: number; reasons: string[]; role: 'owner' | 'finder'; my_item_id: number;
   other: {
     id: number; category: string; title: string; color: string | null; location_name: string | null;
     event_date: string; description: string | null; has_photo: boolean; secret_details: string | null;
   };
   claim_message: string | null;
+  requested_by: 'owner' | 'finder' | null;
   contact: { full_name: string; email: string; phone: string | null } | null;
   message_count: number;
   can_message: boolean;
+  other_online: boolean;
 };
-export type ChatMessage = { id: number; mine: boolean; sender: string; body: string; created_at: string };
+export type ChatMessage = { id: number; mine: boolean; sender: string; body: string; created_at: string; read: boolean };
+export type ChatSummary = {
+  match_id: number; status: MatchStatus; role: 'owner' | 'finder'; title: string; category: string; name: string;
+  percent: number; last_message: string | null; last_at: string | null; unread: number;
+  pending_my_answer: boolean; other_online: boolean;
+};
 
 export const api = {
   login: (email: string, password: string) =>
@@ -99,7 +116,9 @@ export const api = {
   photoUrl: (id: number) => `${API_URL}/items/${id}/photo`,
 
   match: (id: number) => request<Match>(`/matches/${id}`),
-  claim: (id: number, message: string) => request<Match>(`/matches/${id}/claim`, json('POST', { message })),
+  requestChat: (id: number, message: string) => request<Match>(`/matches/${id}/request`, json('POST', { message })),
+  accept: (id: number) => request<Match>(`/matches/${id}/accept`, json('POST')),
+  chats: () => request<ChatSummary[]>('/chats'),
   approve: (id: number) => request<Match>(`/matches/${id}/approve`, json('POST')),
   reject: (id: number) => request<Match>(`/matches/${id}/reject`, json('POST')),
   returned: (id: number) => request<Match>(`/matches/${id}/returned`, json('POST')),

@@ -106,10 +106,28 @@ class MatchOut(BaseModel):
     role: Literal["owner", "finder"]
     my_item_id: int
     other: CounterpartItem
-    claim_message: str | None = None
+    claim_message: str | None = None  # sohbet isteğinin ilk mesajı
+    requested_by: str | None = None   # owner | finder
     contact: Contact | None = None
     message_count: int = 0
     can_message: bool = False
+    other_online: bool = False
+
+
+class ChatSummary(BaseModel):
+    """Sohbetler listesinde bir satır."""
+    match_id: int
+    status: str
+    role: Literal["owner", "finder"]
+    title: str             # karşı tarafın ilan başlığı
+    category: str
+    name: str              # onaydan önce rol, sonra ad
+    percent: int
+    last_message: str | None
+    last_at: datetime | None
+    unread: int
+    pending_my_answer: bool  # karşı taraf istek gönderdi, cevabımı bekliyor
+    other_online: bool
 
 
 class MessageIn(BaseModel):
@@ -122,10 +140,11 @@ class MessageOut(BaseModel):
     sender: str  # onaydan önce rol, sonra ad
     body: str
     created_at: datetime
+    read: bool = False
 
 
 class ClaimIn(BaseModel):
-    message: str = Field(min_length=10, max_length=1000)
+    message: str = Field(min_length=5, max_length=1000)
 
 
 TokenOut.model_rebuild()

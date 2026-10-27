@@ -1,12 +1,12 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 
 import AuthImage from '@/components/AuthImage';
-import Chat from '@/components/Chat';
-import { Button, Eyebrow, Facts, Heading, Notice, Redacted, s, ScoreStamp, Screen, Sealed, Tag } from '@/components/ui';
+import { Button, Eyebrow, Facts, Heading, Notice, Redacted, s, ScoreStamp, Screen, Sealed, Tag, Timeline } from '@/components/ui';
 import { api, Match } from '@/lib/api';
 import { CATEGORIES, colors, COLORS, fonts, formatDate, STATUS_LABELS, ticketNo } from '@/lib/constants';
+import { useLive } from '@/lib/live';
 import { notify } from '@/lib/notify';
 
 export default function MatchDetail() {
@@ -20,6 +20,9 @@ export default function MatchDetail() {
   useEffect(() => {
     load();
   }, [load]);
+  useLive((e) => {
+    if (e.match_id === matchId && e.type === 'match') load();
+  });
 
   async function act(fn: () => Promise<Match>) {
     setBusy(true);
@@ -92,43 +95,32 @@ export default function MatchDetail() {
           <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.paper }}>{o.secret_details}</Text>
         </Sealed>
       ) : null}
-      {!owner && m.claim_message ? (
-        <Sealed title="Sahibinin kanıt mesajı">
-          <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.paper }}>“{m.claim_message}”</Text>
-        </Sealed>
-      ) : null}
+      <Timeline status={m.status} />
 
-      {owner && m.status === 'suggested' ? (
+      {m.status === 'suggested' ? (
         <View style={{ gap: 14 }}>
-          <Sealed title="Kanıtın · yalnız bulan kişi görür">
-            <Text style={{ fontFamily: fonts.displaySemi, fontSize: 18, color: colors.paper }}>Bunun senin olduğunu nereden bilsin?</Text>
+          <Sealed title={owner ? 'Sohbet isteği · bulan kişiye gider' : 'Sohbet isteği · eşya sahibine gider'}>
+            <Text style={{ fontFamily: fonts.displaySemi, fontSize: 18, color: colors.paper }}>
+              {owner ? 'Bunun senin olduğunu gösteren bir ayrıntı yaz.' : 'Kısa bir mesajla sohbet başlat.'}
+            </Text>
             <TextInput value={message} onChangeText={setMessage} multiline maxLength={1000}
-              placeholder="İçinde Ziraat kartım ve vesikalığım var, iç cebinde yırtık var."
+              placeholder={owner ? 'İçinde Ziraat kartım ve vesikalığım var, iç cebi yırtık.' : 'Merhaba, kütüphanede bir cüzdan buldum, seninki olabilir mi?'}
               placeholderTextColor="#8C8576"
               style={{ fontFamily: fonts.medium, fontSize: 16, color: colors.paper, minHeight: 72, textAlignVertical: 'top',
                 borderBottomWidth: 1, borderColor: '#4A453C', paddingVertical: 8 }} />
           </Sealed>
-          <Button title="Bu benim, talep gönder  →" color={colors.lost} loading={busy}
+          <Button title="Sohbet isteği gönder  →" color={colors.found} loading={busy}
             onPress={() => {
-              if (message.trim().length < 10) return notify('Kanıt mesajı en az 10 karakter olmalı');
-              act(() => api.claim(matchId, message));
+              if (message.trim().length < 5) return notify('Biraz daha yaz');
+              act(() => api.requestChat(matchId, message)).then(() => router.push({ pathname: '/chat/[id]', params: { id: String(matchId) } }));
             }} />
-          <Button title="Benim değil" variant="ghost" disabled={busy} onPress={() => act(() => api.reject(matchId))} />
+          <Button title={owner ? 'Benim değil' : 'Bu kişi değil'} variant="ghost" disabled={busy} onPress={() => act(() => api.reject(matchId))} />
         </View>
       ) : null}
 
-      {owner && m.status === 'claimed' ? (
-        <Notice>Talebin iletildi, onay bekleniyor.</Notice>
-      ) : null}
-
-      {!owner && m.status === 'claimed' ? (
-        <View style={{ gap: 12 }}>
-          <Notice tone="warn">
-            Emin değilsen onaylama: iletişim bilgilerin paylaşılır.
-          </Notice>
-          <Button title="Onayla, sahibi bu kişi" color={colors.found} loading={busy} onPress={() => act(() => api.approve(matchId))} />
-          <Button title="Reddet" variant="ghost" color={colors.danger} disabled={busy} onPress={() => act(() => api.reject(matchId))} />
-        </View>
+      {['requested', 'chatting', 'approved', 'returned'].includes(m.status) ? (
+        <Button title={m.status === 'requested' && m.requested_by !== m.role ? 'Sohbet isteğini gör  →' : 'Sohbeti aç  →'}
+          color={colors.found} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: String(matchId) } })} />
       ) : null}
 
       {m.contact ? (
@@ -149,14 +141,6 @@ export default function MatchDetail() {
         </View>
       ) : null}
 
-      {m.status !== 'suggested' && m.status !== 'rejected' ? (
-        <Chat matchId={m.id} canSend={m.can_message} accent={otherAccent} />
-      ) : null}
-
-      {m.status === 'approved' ? (
-        <Button title={owner ? 'Eşyamı teslim aldım' : 'Eşyayı teslim ettim'} color={colors.found} loading={busy}
-          onPress={() => act(() => api.returned(matchId))} />
-      ) : null}
       {m.status === 'returned' ? <Notice tone="success">Eşya sahibine teslim edildi.</Notice> : null}
       {m.status === 'rejected' ? <Notice tone="warn">Bu eşleşme kapatıldı.</Notice> : null}
     </Screen>

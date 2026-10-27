@@ -105,8 +105,9 @@ export const STATUS_LABELS: Record<string, string> = {
   returned: 'Teslim edildi',
   closed: 'Kapatıldı',
   suggested: 'Olası eşleşme',
-  claimed: 'Sahiplenme talebi',
-  approved: 'Onaylandı',
+  requested: 'Sohbet isteği',
+  chatting: 'Sohbet açık',
+  approved: 'Teslim onaylandı',
   rejected: 'Reddedildi',
 };
 

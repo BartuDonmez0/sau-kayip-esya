@@ -1,14 +1,14 @@
 # Yol haritası ve açık işler
 
 ## Durum (27 Ekim 2026)
-Çalışan: kayıt/giriş (yalnız SAÜ e-postası), Kaybettim/Buldum formları, fotoğraftan OCR + renk + (anahtarla) DeepSeek, gizli tanımlayıcılar, pgvector eşleştirme ve skor, sahiplenme → onay → teslim akışı, eşleşme içi mesajlaşma, imzalı webhook'lar, Swagger Authorize, Docker'da web (telefon çerçevesi), demo verisi, 11 backend testi.
+Çalışan: kayıt/giriş (yalnız SAÜ e-postası), Kaybettim/Buldum formları, fotoğraftan OCR + renk + (anahtarla) DeepSeek, gizli tanımlayıcılar, pgvector eşleştirme ve skor, sohbet isteği → kabul/ret → canlı sohbet (WebSocket, okundu bilgisi, WhatsApp tarzı ekran ve Sohbetler sekmesi) → teslim onayı → teslim, imzalı webhook'lar, Swagger Authorize, Docker'da web (telefon çerçevesi), demo verisi, 11 backend testi.
 
 Denenmedi: gerçek telefonda Expo Go, DeepSeek anahtarıyla gerçek analiz, gerçek kart fotoğraflarıyla OCR doğruluğu.
 
 ## Öncelikli
 1. **Gerçek telefonda deneme** (Expo Go): kamera, konum izni, fotoğraf yükleme, güvenli alanlar.
 2. **DeepSeek anahtarı** ile birkaç gerçek fotoğrafta öneri kalitesi; gerekirse `ai.SYSTEM_PROMPT` ayarı.
-3. **Bildirim**: yeni eşleşme/mesajda push (Expo Notifications) — şu an uygulama açıkken yoklama (4-5 sn) ile güncelleniyor.
+3. **Push bildirimi**: uygulama kapalıyken yeni mesaj/istek için Expo Notifications. Açıkken canlı kanal + üst bildirim bandı var.
 4. **Migration**: Alembic. Şu an `create_all`; sütun eklemek elle `ALTER TABLE` ister.
 
 ## Sonra

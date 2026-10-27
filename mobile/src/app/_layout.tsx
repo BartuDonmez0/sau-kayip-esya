@@ -11,6 +11,7 @@ import { ActivityIndicator, Platform, Text, useWindowDimensions, View } from 're
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { LiveProvider } from '@/lib/live';
 import { colors, fonts, PHONE } from '@/lib/constants';
 
 // Kök görünümün (klavye açılırken, ekran geçişlerinde görünen zemin) rengi kâğıt olsun.
@@ -91,6 +92,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="item/[id]" options={{ title: 'İlan Detayı' }} />
         <Stack.Screen name="match/[id]" options={{ title: 'Eşleşme' }} />
+        <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
@@ -110,7 +112,9 @@ export default function RootLayout() {
     <PhoneFrame>
       <AuthProvider>
         <StatusBar style="dark" />
-        <RootStack />
+        <LiveProvider>
+          <RootStack />
+        </LiveProvider>
       </AuthProvider>
     </PhoneFrame>
   );

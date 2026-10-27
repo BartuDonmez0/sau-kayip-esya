@@ -73,8 +73,9 @@ class Match(Base):
     found_item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
     score: Mapped[float] = mapped_column(Float)
     breakdown: Mapped[dict] = mapped_column(JSONB, default=dict)
-    # suggested -> claimed -> approved -> returned ; claimed -> rejected
+    # suggested -> requested -> chatting -> approved -> returned ; açık aşamalarda -> rejected
     status: Mapped[str] = mapped_column(String(10), default="suggested")
+    requested_by: Mapped[str | None] = mapped_column(String(6))  # owner | finder
     claim_message: Mapped[str | None] = mapped_column(Text)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -92,3 +93,4 @@ class Message(Base):
     sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -48,8 +48,11 @@ Kural: kayıp ilanı = `lost`, bulunan = `found`. Eşleşme ekranında karşı t
 | `Facts` | Noktalı satırlı künye (TÜR / RENK / YER / TARİH) |
 | `Notice` | Sol çizgili kısa bildirim |
 | `ScanLine` | Fotoğraf analiz edilirken tarama animasyonu |
-| `Chat` | Eşleşme içi mesajlaşma |
+| `Timeline` | Eşleşme aşamaları: Eşleşme → İstek → Sohbet → Onay → Teslim |
 | `AuthImage` | Yetkili fotoğraf (web'de token'la indirip blob olarak gösterir) |
+
+### Sohbet ekranı (`app/chat/[id].tsx`)
+WhatsApp düzeni, büro paletiyle: yeşil (`found`) üst çubuk, `#ECE5D8` zemin, kendi balonun `#D6EFDC`, karşı taraf `card`; kuyruklu köşe, saat, ✓ gönderildi / mavi ✓✓ okundu. İstek, kabul/ret ve teslim onayı konuşmanın içinde kart olarak çıkar. Altta yuvarlak yazma kutusu + yuvarlak gönder; web'de Enter gönderir. Karşı taraftan gelen mesaj ve olaylar başka ekrandayken üstte bildirim bandı olarak çıkar (`lib/live.tsx`).
 
 ## Metin
 - Kısa. Açıklama paragrafı yerine net başlık ve alan adı.

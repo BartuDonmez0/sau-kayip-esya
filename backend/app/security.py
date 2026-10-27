@@ -30,6 +30,13 @@ def create_token(user_id: int) -> str:
     return jwt.encode({"sub": str(user_id), "exp": exp}, settings.jwt_secret, algorithm="HS256")
 
 
+def user_id_from_token(token: str) -> int | None:
+    try:
+        return int(jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+
+
 def current_user(
     token: str | None = Depends(oauth2),
     db: Session = Depends(get_db),

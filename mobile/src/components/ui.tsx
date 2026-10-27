@@ -202,6 +202,37 @@ export function ScanLine({ height, color }: { height: number; color: string }) {
   );
 }
 
+const STEPS: [string, string[]][] = [
+  ['Eşleşme', ['suggested', 'requested', 'chatting', 'approved', 'returned']],
+  ['İstek', ['requested', 'chatting', 'approved', 'returned']],
+  ['Sohbet', ['chatting', 'approved', 'returned']],
+  ['Onay', ['approved', 'returned']],
+  ['Teslim', ['returned']],
+];
+
+/** Eşleşmenin hangi aşamada olduğunu gösteren adım çizgisi. */
+export function Timeline({ status }: { status: string }) {
+  if (status === 'rejected') return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+      {STEPS.map(([label, done], i) => {
+        const on = done.includes(status);
+        const next = i < STEPS.length - 1 && STEPS[i + 1][1].includes(status);
+        return (
+          <View key={label} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
+              <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : on ? colors.found : colors.rule }} />
+              <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: on ? colors.found : colors.rule, backgroundColor: on ? colors.found : colors.paper }} />
+              <View style={{ flex: 1, height: 2, backgroundColor: i === STEPS.length - 1 ? 'transparent' : next ? colors.found : colors.rule }} />
+            </View>
+            <Text style={{ fontFamily: on ? fonts.bold : fonts.body, fontSize: 11, color: on ? colors.ink : colors.inkSoft }}>{label}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Noktalı satırlı künye: TÜR / RENK / YER ... */
 export function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
   return (

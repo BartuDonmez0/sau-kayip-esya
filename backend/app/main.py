@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -6,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import init_db
+from .realtime import hub
 from .routers import auth, items, matches
 
 logging.basicConfig(level=logging.INFO)
@@ -13,6 +15,7 @@ logging.basicConfig(level=logging.INFO)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    hub.bind(asyncio.get_running_loop())
     init_db()
     if settings.seed_demo:
         from .seed import seed_if_empty

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .models import Item, Match
+from .realtime import hub
 from .webhooks import emit, match_payload
 
 WEIGHTS = {
@@ -177,6 +178,9 @@ def run_matching(db: Session, item_id: int) -> int:
     db.commit()
     for m in created:
         emit("match.created", match_payload(m))
+        for mine, other in ((m.lost_item, m.found_item), (m.found_item, m.lost_item)):
+            hub.publish(mine.owner_id, {"type": "match", "event": "match.created", "match_id": m.id,
+                                        "status": m.status, "title": other.title, "by_me": False})
     return len(created)
 
 

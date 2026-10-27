@@ -30,3 +30,7 @@ def init_db() -> None:
             "CREATE INDEX IF NOT EXISTS ix_items_embedding "
             "ON items USING hnsw (embedding vector_cosine_ops)"
         ))
+        # create_all var olan tabloya sütun eklemez; geriye uyumlu küçük göçler burada.
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS requested_by varchar(6)"))
+        conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at timestamptz"))
+        conn.execute(text("UPDATE matches SET status = 'requested', requested_by = 'owner' WHERE status = 'claimed'"))
