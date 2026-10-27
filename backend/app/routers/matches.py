@@ -1,0 +1,134 @@
+"""Sahiplenme akışı (hırsızlık önleme).
+
+- Ortada herkese açık ilan listesi yok; kimse "bulunanlar"a göz atıp sahiplenemez.
+- Eşleşmeyi sistem önerir; kayıp sahibi bulunan eşyanın yalnız genel bilgilerini görür
+  (kategori, renk, yer, tarih). Fotoğraf ve açıklama gizli.
+- Sahibi "Bu benim" derken kanıt mesajı yazar (içinde ne vardı, ayırt edici iz vb.).
+- Bulan kişi bu mesajı ve sahibin gizli bilgilerini elindeki eşyayla karşılaştırıp onaylar.
+- Onaydan sonra iki taraf birbirinin iletişim bilgisini ve fotoğrafı görür.
+"""
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..db import get_db
+from ..models import Item, Match, User
+from ..schemas import ClaimIn, Contact, CounterpartItem, MatchOut
+from ..security import current_user
+
+router = APIRouter(tags=["matches"])
+
+REVEALED = ("approved", "returned")
+
+
+def match_out(m: Match, user: User) -> MatchOut:
+    role = "owner" if m.lost_item.owner_id == user.id else "finder"
+    mine, other = (m.lost_item, m.found_item) if role == "owner" else (m.found_item, m.lost_item)
+    revealed = m.status in REVEALED
+    counterpart = CounterpartItem(
+        id=other.id, category=other.category, title=other.title, color=other.color,
+        location_name=other.location_name, event_date=other.event_date,
+    )
+    if revealed:
+        counterpart.description = other.description or other.ai_description
+        counterpart.has_photo = other.photo_path is not None
+    if role == "finder":
+        # Bulan kişi elindeki eşyayı doğrulayabilmek için kayıp ilanını tam görür;
+        # sahibin gizli bilgileri yalnız sahiplenme talebi geldiğinde açılır.
+        counterpart.description = other.description
+        if m.status != "suggested":
+            counterpart.secret_details = other.secret_details
+    contact = None
+    if revealed:
+        u = other.owner
+        contact = Contact(full_name=u.full_name, email=u.email, phone=u.phone)
+    return MatchOut(
+        id=m.id, status=m.status, score=m.score, percent=round(m.score * 100),
+        reasons=m.breakdown.get("reasons", []), role=role, my_item_id=mine.id,
+        other=counterpart, claim_message=m.claim_message if role == "finder" or m.status != "suggested" else None,
+        contact=contact,
+    )
+
+
+def _get(db: Session, match_id: int, user: User) -> Match:
+    m = db.get(Match, match_id)
+    if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id):
+        raise HTTPException(404, "Eşleşme bulunamadı")
+    return m
+
+
+@router.get("/items/{item_id}/matches", response_model=list[MatchOut])
+def item_matches(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    item = db.get(Item, item_id)
+    if item is None or item.owner_id != user.id:
+        raise HTTPException(404, "İlan bulunamadı")
+    q = select(Match).where(or_(Match.lost_item_id == item_id, Match.found_item_id == item_id),
+                            Match.status != "rejected")
+    if item.kind == "found":
+        # Bulan kişi önerileri değil, gelen sahiplenme taleplerini görür.
+        q = q.where(Match.status != "suggested")
+    return [match_out(m, user) for m in db.scalars(q.order_by(Match.score.desc()))]
+
+
+@router.get("/matches/{match_id}", response_model=MatchOut)
+def get_match(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return match_out(_get(db, match_id, user), user)
+
+
+@router.post("/matches/{match_id}/claim", response_model=MatchOut)
+def claim(match_id: int, body: ClaimIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    m = _get(db, match_id, user)
+    if m.lost_item.owner_id != user.id:
+        raise HTTPException(403, "Yalnız kayıp ilanının sahibi sahiplenebilir")
+    if m.status != "suggested":
+        raise HTTPException(409, "Bu eşleşme için zaten işlem yapılmış")
+    day_ago = datetime.now(timezone.utc) - timedelta(days=1)
+    recent = db.scalar(select(func.count()).select_from(Match).join(Match.lost_item).where(
+        Item.owner_id == user.id, Match.claimed_at >= day_ago))
+    if recent >= settings.max_claims_per_day:
+        raise HTTPException(429, "Günlük sahiplenme sınırına ulaştın")
+    m.status, m.claim_message, m.claimed_at = "claimed", body.message.strip(), datetime.now(timezone.utc)
+    db.commit()
+    return match_out(m, user)
+
+
+@router.post("/matches/{match_id}/approve", response_model=MatchOut)
+def approve(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    m = _get(db, match_id, user)
+    if m.found_item.owner_id != user.id:
+        raise HTTPException(403, "Yalnız bulan kişi onaylayabilir")
+    if m.status != "claimed":
+        raise HTTPException(409, "Onaylanacak sahiplenme talebi yok")
+    m.status = "approved"
+    m.lost_item.status = m.found_item.status = "matched"
+    # Aynı eşya için bekleyen diğer talepler reddedilir.
+    for other in db.scalars(select(Match).where(
+            or_(Match.found_item_id == m.found_item_id, Match.lost_item_id == m.lost_item_id),
+            Match.id != m.id, Match.status.in_(["suggested", "claimed"]))):
+        other.status = "rejected"
+    db.commit()
+    return match_out(m, user)
+
+
+@router.post("/matches/{match_id}/reject", response_model=MatchOut)
+def reject(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    m = _get(db, match_id, user)
+    if m.status not in ("suggested", "claimed"):
+        raise HTTPException(409, "Bu eşleşme reddedilemez")
+    m.status = "rejected"
+    db.commit()
+    return match_out(m, user)
+
+
+@router.post("/matches/{match_id}/returned", response_model=MatchOut)
+def returned(match_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    m = _get(db, match_id, user)
+    if m.status != "approved":
+        raise HTTPException(409, "Önce eşleşme onaylanmalı")
+    m.status = "returned"
+    m.lost_item.status = m.found_item.status = "returned"
+    db.commit()
+    return match_out(m, user)

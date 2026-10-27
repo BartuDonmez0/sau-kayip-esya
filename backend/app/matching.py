@@ -1,0 +1,184 @@
+"""Kayıp ↔ bulunan eşleştirme.
+
+1. Aday: pgvector ile anlamsal olarak en yakın 50 ilan + gizli tanımlayıcısı (isim/tarih/no)
+   birebir örtüşen ilanlar.
+2. Skor: bileşenlerin ağırlıklı ortalaması; bilgisi olmayan bileşen (ör. konum girilmemiş)
+   hesaba katılmaz, ağırlığı diğerlerine dağılır.
+3. Fotoğraftaki kimlik bilgileri kayıp sahibinin gizli bilgileriyle güçlü eşleşirse
+   skor en az 0.90 olur: cüzdandaki isim + doğum tarihi tek başına çok güçlü kanıttır.
+   Böyle bir kişisel kanıt yoksa skor en fazla 0.85: "siyah anahtar" gibi genel
+   benzerlik, sahiplik kanıtı sayılmaz.
+"""
+import math
+from datetime import date, datetime, timedelta, timezone
+from difflib import SequenceMatcher
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import array
+from sqlalchemy.orm import Session
+
+from .config import settings
+from .models import Item, Match
+
+WEIGHTS = {
+    "semantic": 0.35, "identifiers": 0.30, "category": 0.15,
+    "color": 0.10, "location": 0.05, "date": 0.05,
+}
+STRONG_ID = 0.85
+NO_PROOF_CAP = 0.85
+
+# Ham kosinüs benzerliğini 0-1 aralığına yayan (alt, üst) sınırlar; kaynağa göre değişir.
+SEMANTIC_RANGE = {"gemini": (0.55, 0.90), "hash": (0.10, 0.60)}
+
+COLOR_FAMILIES = [
+    {"mavi", "lacivert"}, {"kahverengi", "bej", "turuncu"}, {"gri", "gumus"},
+    {"sari", "altin"}, {"kirmizi", "pembe"}, {"mor", "pembe"}, {"siyah", "lacivert"},
+]
+RELATED_CATEGORIES = [{"cuzdan", "kimlik_kart"}, {"telefon", "elektronik"}, {"canta", "kitap_defter"}]
+
+
+def _clamp(x: float) -> float:
+    return max(0.0, min(1.0, x))
+
+
+def semantic_score(cosine: float, source: str) -> float:
+    lo, hi = SEMANTIC_RANGE.get(source, (0.0, 1.0))
+    return _clamp((cosine - lo) / (hi - lo))
+
+
+def identifier_score(lost_ids: set[str], found_ids: set[str]) -> float | None:
+    if not lost_ids or not found_ids:
+        return None
+    found_words = [t[2:] for t in found_ids if t.startswith("w:")]
+    score = 0.0
+    for tok in lost_ids:
+        if tok.startswith("w:"):
+            word = tok[2:]
+            if any(SequenceMatcher(None, word, fw).ratio() >= 0.85 for fw in found_words):
+                score += 0.35  # ad + soyad ≈ 0.70
+        elif tok in found_ids:
+            score += 0.5  # doğum tarihi / öğrenci no
+    return _clamp(score)
+
+
+def category_score(a: str, b: str) -> float:
+    if a == b:
+        return 1.0
+    return 0.5 if any({a, b} <= group for group in RELATED_CATEGORIES) else 0.0
+
+
+def color_score(a: str | None, b: str | None) -> float | None:
+    if not a or not b:
+        return None
+    if a == b:
+        return 1.0
+    return 0.5 if any({a, b} <= fam for fam in COLOR_FAMILIES) else 0.0
+
+
+def location_score(lost: Item, found: Item) -> float | None:
+    if None not in (lost.lat, lost.lng, found.lat, found.lng):
+        meters = _haversine(lost.lat, lost.lng, found.lat, found.lng)
+        return _clamp(1 - (meters - 150) / 1850)  # 150 m içi tam, 2 km'de sıfır
+    if lost.location_name and found.location_name:
+        return 1.0 if lost.location_name == found.location_name else 0.2  # aynı kampüs
+    return None
+
+
+def date_score(lost_date: date, found_date: date) -> float:
+    delta = (found_date - lost_date).days
+    if delta < -1:  # kaybedilmeden önce bulunmuş olamaz (1 gün tolerans)
+        return 0.0
+    if delta <= 3:
+        return 1.0
+    return _clamp(1 - (delta - 3) / 27)
+
+
+def combine(parts: dict[str, float | None]) -> float:
+    used = {k: v for k, v in parts.items() if v is not None}
+    total = sum(WEIGHTS[k] * v for k, v in used.items()) / sum(WEIGHTS[k] for k in used)
+    if (parts.get("identifiers") or 0) >= STRONG_ID:
+        total = max(total, 0.90 + 0.09 * total)
+    else:
+        total = min(total, NO_PROOF_CAP)
+    return round(min(total, 0.99), 4)
+
+
+def reasons(parts: dict[str, float | None]) -> list[str]:
+    out = []
+    ids = parts.get("identifiers")
+    if ids is not None and ids >= STRONG_ID:
+        out.append("Kişisel bilgiler (isim, tarih, numara) gizli bilgilerinle eşleşti")
+    elif ids:
+        out.append("Kişisel bilgilerde kısmi eşleşme")
+    if parts.get("category") == 1:
+        out.append("Aynı kategori")
+    if parts.get("color") == 1:
+        out.append("Aynı renk")
+    elif parts.get("color") == 0.5:
+        out.append("Benzer renk")
+    if (parts.get("semantic") or 0) >= 0.6:
+        out.append("Açıklamalar benzer")
+    if (parts.get("location") or 0) >= 0.8:
+        out.append("Aynı/yakın konum")
+    if parts.get("date") == 1:
+        out.append("Tarihler uyumlu")
+    return out
+
+
+def score_pair(lost: Item, found: Item, cosine: float) -> tuple[float, dict]:
+    parts = {
+        "semantic": semantic_score(cosine, lost.embed_source),
+        "identifiers": identifier_score(set(lost.identifiers or []), set(found.identifiers or [])),
+        "category": category_score(lost.category, found.category),
+        "color": color_score(lost.color, found.color),
+        "location": location_score(lost, found),
+        "date": date_score(lost.event_date, found.event_date),
+    }
+    score = combine(parts)
+    return score, {"parts": {k: (round(v, 3) if v is not None else None) for k, v in parts.items()},
+                   "reasons": reasons(parts)}
+
+
+def run_matching(db: Session, item_id: int) -> int:
+    """Yeni ilan için karşı türdeki açık ilanları skorlar; eşiği geçenleri kaydeder."""
+    item = db.get(Item, item_id)
+    if item is None or item.status != "open":
+        return 0
+    other_kind = "found" if item.kind == "lost" else "lost"
+    since = datetime.now(timezone.utc) - timedelta(days=90)
+    base = (Item.kind == other_kind, Item.status == "open", Item.owner_id != item.owner_id,
+            Item.embed_source == item.embed_source, Item.created_at >= since)
+
+    distance = Item.embedding.cosine_distance(item.embedding).label("distance")
+    nearest = db.execute(select(Item, distance).where(*base).order_by(distance).limit(50)).all()
+    candidates = {cand.id: (cand, 1 - dist) for cand, dist in nearest}
+
+    if item.identifiers:
+        overlap = db.execute(
+            select(Item, distance).where(*base, Item.identifiers.has_any(array(item.identifiers)))
+        ).all()
+        candidates.update({cand.id: (cand, 1 - dist) for cand, dist in overlap})
+
+    saved = 0
+    for cand, cosine in candidates.values():
+        lost, found = (item, cand) if item.kind == "lost" else (cand, item)
+        score, breakdown = score_pair(lost, found, cosine)
+        if score < settings.match_min_score:
+            continue
+        existing = db.scalar(select(Match).where(
+            Match.lost_item_id == lost.id, Match.found_item_id == found.id))
+        if existing is None:
+            db.add(Match(lost_item_id=lost.id, found_item_id=found.id, score=score, breakdown=breakdown))
+            saved += 1
+        elif existing.status == "suggested":
+            existing.score, existing.breakdown = score, breakdown
+    db.commit()
+    return saved
+
+
+def _haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6_371_000
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))

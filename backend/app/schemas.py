@@ -1,0 +1,117 @@
+import uuid
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field
+
+from .ai import CATEGORIES, COLORS
+
+
+class RegisterIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str = Field(min_length=2, max_length=120)
+    phone: str | None = Field(default=None, max_length=30)
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class TokenOut(BaseModel):
+    token: str
+    user: "UserOut"
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    phone: str | None
+
+
+class Suggestion(BaseModel):
+    category: str
+    title: str
+    color: str | None
+    brand: str | None
+    description: str
+
+
+class UploadOut(BaseModel):
+    upload_id: uuid.UUID
+    suggestion: Suggestion
+    private_info_found: int  # fotoğrafta okunup gizlenen kişisel bilgi sayısı
+    source: str
+
+
+class ItemIn(BaseModel):
+    kind: Literal["lost", "found"]
+    category: Literal[tuple(CATEGORIES)]  # type: ignore[valid-type]
+    title: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    color: Literal[tuple(COLORS)] | None = None  # type: ignore[valid-type]
+    brand: str | None = Field(default=None, max_length=60)
+    location_name: str | None = Field(default=None, max_length=80)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    event_date: date
+    upload_id: uuid.UUID | None = None
+    secret_details: str = Field(default="", max_length=1000)
+
+
+class ItemOut(BaseModel):
+    id: int
+    kind: str
+    status: str
+    category: str
+    title: str
+    description: str
+    color: str | None
+    brand: str | None
+    location_name: str | None
+    event_date: date
+    has_photo: bool
+    secret_details: str
+    match_count: int = 0
+    best_score: float | None = None
+
+
+class Contact(BaseModel):
+    full_name: str
+    email: str
+    phone: str | None
+
+
+class CounterpartItem(BaseModel):
+    """Karşı tarafın ilanı. Onaydan önce yalnız genel bilgiler görünür."""
+    id: int
+    category: str
+    title: str
+    color: str | None
+    location_name: str | None
+    event_date: date
+    description: str | None = None
+    has_photo: bool = False
+    secret_details: str | None = None  # yalnız bulan kişi, sahiplenme talebinde görür
+
+
+class MatchOut(BaseModel):
+    id: int
+    status: str
+    score: float
+    percent: int
+    reasons: list[str]
+    role: Literal["owner", "finder"]
+    my_item_id: int
+    other: CounterpartItem
+    claim_message: str | None = None
+    contact: Contact | None = None
+
+
+class ClaimIn(BaseModel):
+    message: str = Field(min_length=10, max_length=1000)
+
+
+TokenOut.model_rebuild()

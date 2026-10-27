@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "SAÜ Kayıp Eşya",
+    "slug": "sau-kayip-esya",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Eşya fotoğrafı seçmek için galeriye erişim gerekiyor.",
+          "cameraPermission": "Eşyanın fotoğrafını çekmek için kamera gerekiyor."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "İlanın kampüsteki konumunu eklemek için."
+        }
+      ]
+    ],
+    "scheme": "saukayip",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

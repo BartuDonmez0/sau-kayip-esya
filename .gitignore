@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/data/
+node_modules/
+.expo/
+mobile/.env
+.DS_Store
+.claude/
