@@ -150,6 +150,20 @@ export default function ChatScreen() {
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
         <Intro owner={owner} title={m.other.title} category={CATEGORIES[m.other.category] ?? ''} status={m.status} mine={m.my_ok} />
 
+        {m.status === 'approved' && m.delivery_plan ? (
+          <Pressable onPress={openInfo} accessibilityRole="button" accessibilityLabel="Teslim planını görüntüle ve yanıtla"
+            style={{ backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.rule, padding: 14, gap: 5, marginTop: space.sm }}>
+            <Text style={{ fontFamily: fonts.semi, fontSize: 14, color: t.ink }}>Teslim planı · {m.delivery_plan.status === 'confirmed' ? 'Onaylandı' : m.delivery_plan.status === 'reschedule_requested' ? 'Yeni saat önerildi' : 'Yanıt bekliyor'}</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13, color: t.soft }}>Planı görüntülemek veya yanıtlamak için dokun.</Text>
+          </Pressable>
+        ) : m.status === 'approved' ? (
+          <Pressable onPress={openInfo} accessibilityRole="button" accessibilityLabel="Teslim planı oluştur"
+            style={{ backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.rule, padding: 14, gap: 5, marginTop: space.sm }}>
+            <Text style={{ fontFamily: fonts.semi, fontSize: 14, color: t.ink }}>Teslim planı oluştur</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13, color: t.soft }}>Yer ve zamanı birlikte belirleyin.</Text>
+          </Pressable>
+        ) : null}
+
         {/* Bulan kişi doğrulama için sahibin gizli bilgisini görür; sahibin kendisi görmez. */}
         {!owner && m.other.secret_details ? (
           <View style={{ backgroundColor: t.seal, borderRadius: 16, padding: 14, gap: 8, marginTop: space.sm }}>
@@ -196,6 +210,12 @@ export default function ChatScreen() {
           </View>
         ) : null}
         {m.status === 'rejected' ? <SystemNote>Bu sohbet kapatıldı. İlanın aramaya devam ediyor.</SystemNote> : null}
+        {m.status === 'returned' && m.can_message ? (
+          <Pressable onPress={() => setDraft('Teşekkür ederim, eşyayı teslim ettiğin için.')} accessibilityRole="button"
+            style={{ alignSelf: 'center', marginTop: space.md, paddingHorizontal: 14, minHeight: 40, borderRadius: 20, borderWidth: 1, borderColor: t.rule, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: t.ink }}>İstersen teşekkür mesajı yaz</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       {/* Alt bölüm: durum çubuğu, hazır cevaplar, yazma kutusu */}
@@ -305,11 +325,11 @@ function Intro({ owner, title, category, status, mine }: { owner: boolean; title
       </View>
       <View style={{ gap: 4, alignItems: 'center' }}>
         <Text style={{ fontFamily: fonts.semi, fontSize: 17, color: t.ink, textAlign: 'center' }}>
-          {owner ? 'Eşyan bulunmuş olabilir!' : 'Sahibi bulunmuş olabilir!'}
+          {owner ? 'Olası eşleşme' : 'Olası eşleşme'}
         </Text>
         <Text style={{ fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: t.soft, textAlign: 'center' }}>
-          Sistem seni <Text style={{ fontFamily: fonts.semi, color: t.ink }}>{title}</Text>{category ? ` (${category.toLocaleLowerCase('tr')})` : ''} ilanıyla eşleştirdi.
-          {' '}Kimlikleriniz teslim onayına kadar gizli.
+          Bir ilan, aradığın eşyayla benzer bulundu: <Text style={{ fontFamily: fonts.semi, color: t.ink }}>{title}</Text>{category ? ` (${category.toLocaleLowerCase('tr')})` : ''}.
+          {' '}Ayrıntıları konuşup birlikte doğrulayabilirsiniz. Kimlikleriniz çift onaya kadar gizli.
         </Text>
       </View>
       {/* Üç adım */}

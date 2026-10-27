@@ -43,7 +43,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{ title: string; body: string; matchId: number } | null>(null);
   const listeners = useRef(new Set<Listener>());
   const activeChat = useRef<number | null>(null);
-  const toastY = useRef(new Animated.Value(-120)).current;
+  const [toastY] = useState(() => new Animated.Value(-120));
 
   const showToast = useCallback((t: { title: string; body: string; matchId: number }) => {
     setToast(t);
@@ -151,6 +151,6 @@ export function useLiveState() {
 export function useLive(fn: Listener) {
   const { subscribe } = useLiveState();
   const ref = useRef(fn);
-  ref.current = fn;
+  useEffect(() => { ref.current = fn; }, [fn]);
   useEffect(() => subscribe((e) => ref.current(e)), [subscribe]);
 }

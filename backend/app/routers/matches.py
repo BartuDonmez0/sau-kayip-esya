@@ -20,7 +20,8 @@ from ..config import settings
 from ..db import get_db
 from ..models import Item, Match, Message, User
 from ..realtime import hub
-from ..schemas import ChatSummary, Contact, CounterpartItem, MatchOut, MessageIn, MessageOut
+from ..schemas import (ChatSummary, Contact, CounterpartItem, DeliveryPlanIn, DeliveryPlanOut,
+                       DeliveryResponseIn, MatchOut, MessageIn, MessageOut)
 from ..security import current_member, user_id_from_token
 from ..webhooks import emit, match_payload
 
@@ -64,6 +65,11 @@ def match_out(m: Match, user: User, db: Session | None = None) -> MatchOut:
         other_ok=m.finder_ok if role == "owner" else m.owner_ok,
         message_count=db.scalar(select(func.count()).select_from(Message).where(Message.match_id == m.id)) if db else 0,
         other_online=hub.online(other.owner_id),
+        delivery_plan=(DeliveryPlanOut(
+            meeting_place=m.delivery_meeting_place, proposed_at=m.delivery_proposed_at,
+            proposed_by=("owner" if m.delivery_proposed_by == m.lost_item.owner_id else "finder"),
+            status=m.delivery_status,
+        ) if m.status in REVEALED and m.delivery_status else None),
     )
 
 
@@ -79,6 +85,13 @@ def notify(m: Match, event: str, actor_id: int | None = None) -> None:
 
 def _get(db: Session, match_id: int, user: User) -> Match:
     m = db.get(Match, match_id)
+    if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id) or m.status not in SHOWN + ("rejected",):
+        raise HTTPException(404, "Eşleşme bulunamadı")
+    return m
+
+
+def _get_for_update(db: Session, match_id: int, user: User) -> Match:
+    m = db.scalar(select(Match).where(Match.id == match_id).with_for_update())
     if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id) or m.status not in SHOWN + ("rejected",):
         raise HTTPException(404, "Eşleşme bulunamadı")
     return m
@@ -135,6 +148,61 @@ def approve(match_id: int, user: User = Depends(current_member), db: Session = D
         notify(other, "chat.rejected")
     db.commit()
     notify(m, "match.approved", user.id)
+    return match_out(m, user, db)
+
+
+@router.post("/matches/{match_id}/delivery-plan", response_model=MatchOut)
+def propose_delivery(match_id: int, body: DeliveryPlanIn, user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """Approved match participants can set a private delivery proposal."""
+    m = _get_for_update(db, match_id, user)
+    if m.status != "approved":
+        raise HTTPException(409, "Önce iki taraf da eşleşmeyi onaylamalı")
+    if body.proposed_at.tzinfo is None or body.proposed_at.utcoffset() is None:
+        raise HTTPException(422, "Teslim zamanı saat dilimi içermeli")
+    if body.proposed_at <= datetime.now(timezone.utc):
+        raise HTTPException(422, "Teslim zamanı gelecekte olmalı")
+    expired = m.delivery_proposed_at is not None and m.delivery_proposed_at <= datetime.now(timezone.utc)
+    if m.delivery_status is None or m.delivery_status == "confirmed" or expired:
+        pass
+    elif m.delivery_status == "reschedule_requested" and m.delivery_proposed_by != user.id:
+        raise HTTPException(409, "Teslim saatini eşleşme sahibi onaylamalı")
+    else:
+        raise HTTPException(409, "Teslim planı zaten bekliyor veya onaylandı")
+    m.delivery_meeting_place = body.meeting_place.strip()
+    if not m.delivery_meeting_place:
+        raise HTTPException(422, "Buluşma yeri gerekli")
+    m.delivery_proposed_at = body.proposed_at
+    m.delivery_proposed_by = user.id
+    m.delivery_status = "proposed"
+    db.commit()
+    notify(m, "delivery.proposed", user.id)
+    return match_out(m, user, db)
+
+
+@router.post("/matches/{match_id}/delivery-plan/confirm", response_model=MatchOut)
+def respond_delivery(match_id: int, body: DeliveryResponseIn, user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """Counterpart confirms proposal or requests a new time; revised time awaits proposer confirmation."""
+    m = _get_for_update(db, match_id, user)
+    if m.status != "approved" or m.delivery_status not in ("proposed", "reschedule_requested"):
+        raise HTTPException(409, "Bekleyen teslim planı yok")
+    if m.delivery_proposed_by == user.id:
+        raise HTTPException(403, "Planı yalnız karşı taraf yanıtlayabilir")
+    if body.proposed_at is None:
+        if m.delivery_proposed_at is None or m.delivery_proposed_at <= datetime.now(timezone.utc):
+            raise HTTPException(409, "Teslim planının süresi geçti; yeni plan önerilmeli")
+        m.delivery_status = "confirmed"
+        event = "delivery.confirmed"
+    else:
+        if body.proposed_at.tzinfo is None or body.proposed_at.utcoffset() is None:
+            raise HTTPException(422, "Teslim zamanı saat dilimi içermeli")
+        if body.proposed_at <= datetime.now(timezone.utc):
+            raise HTTPException(422, "Teslim zamanı gelecekte olmalı")
+        m.delivery_proposed_at = body.proposed_at
+        m.delivery_proposed_by = user.id
+        m.delivery_status = "reschedule_requested"
+        event = "delivery.reschedule_requested"
+    db.commit()
+    notify(m, event, user.id)
     return match_out(m, user, db)
 
 

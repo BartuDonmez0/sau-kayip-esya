@@ -45,6 +45,7 @@ class UploadOut(BaseModel):
     suggestion: Suggestion
     private_info_found: int  # fotoğrafta okunup gizlenen kişisel bilgi sayısı
     source: str
+    quality_warnings: list[str] = Field(default_factory=list)
 
 
 class ItemIn(BaseModel):
@@ -97,6 +98,22 @@ class CounterpartItem(BaseModel):
     secret_details: str | None = None  # yalnız bulan kişi, eşleşme kurulunca görür
 
 
+class DeliveryPlanOut(BaseModel):
+    meeting_place: str
+    proposed_at: datetime
+    proposed_by: Literal["owner", "finder"]
+    status: Literal["proposed", "confirmed", "reschedule_requested"]
+
+
+class DeliveryPlanIn(BaseModel):
+    meeting_place: str = Field(min_length=1, max_length=120)
+    proposed_at: datetime
+
+
+class DeliveryResponseIn(BaseModel):
+    proposed_at: datetime | None = None
+
+
 class MatchOut(BaseModel):
     id: int
     """Kullanıcıya giden eşleşme. Skor yok: eşleştirmeyi sistem arkada yapar."""
@@ -110,6 +127,7 @@ class MatchOut(BaseModel):
     my_ok: bool = False     # ben eşleşmeyi onayladım
     other_ok: bool = False  # karşı taraf onayladı
     other_online: bool = False
+    delivery_plan: DeliveryPlanOut | None = None
 
 
 class ChatSummary(BaseModel):
@@ -197,6 +215,7 @@ class AdminMatch(BaseModel):
     message_count: int
     created_at: datetime
     last_message_at: datetime | None
+    visual_meta: dict | None = None
 
 
 class AdminMessage(BaseModel):

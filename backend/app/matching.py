@@ -26,6 +26,7 @@ from .models import Item, Match
 from .text import secret_tokens
 from .realtime import hub
 from .webhooks import emit, match_payload
+from .visual import visual_similarity
 
 WEIGHTS = {
     "semantic": 0.25, "identifiers": 0.25, "secret": 0.20, "category": 0.12,
@@ -35,6 +36,8 @@ STRONG_ID = 0.85
 STRONG_SECRET = 0.6
 NO_PROOF_CAP = 0.85
 SECRET_PROOF_CAP = 0.95
+VISUAL_POOL_LIMIT = 100
+VISUAL_CANDIDATE_LIMIT = 5
 
 # Ham kosinüs benzerliğini 0-1 aralığına yayan (alt, üst) sınırlar; kaynağa göre değişir.
 SEMANTIC_RANGE = {"minilm": (0.35, 0.85)}
@@ -143,7 +146,7 @@ def date_score(lost_date: date, found_date: date) -> float:
 
 
 def combine(parts: dict[str, float | None]) -> float:
-    used = {k: v for k, v in parts.items() if v is not None}
+    used = {k: v for k, v in parts.items() if k in WEIGHTS and v is not None}
     total = sum(WEIGHTS[k] * v for k, v in used.items()) / sum(WEIGHTS[k] for k in used)
     if (parts.get("identifiers") or 0) >= STRONG_ID:
         total = max(total, 0.90 + 0.09 * total)
@@ -181,7 +184,8 @@ def reasons(parts: dict[str, float | None]) -> list[str]:
     return out
 
 
-def score_pair(lost: Item, found: Item, cosine: float) -> tuple[float, dict]:
+def score_pair(lost: Item, found: Item, cosine: float,
+               visual_result: dict | None = None) -> tuple[float, dict]:
     parts = {
         "semantic": semantic_score(cosine, lost.embed_source),
         "identifiers": identifier_score(set(lost.identifiers or []), set(found.identifiers or [])),
@@ -191,9 +195,29 @@ def score_pair(lost: Item, found: Item, cosine: float) -> tuple[float, dict]:
         "location": location_score(lost, found),
         "date": date_score(lost.event_date, found.event_date),
     }
+    visual = visual_result
+    if visual is None and settings.visual_shadow_enabled:
+        visual = visual_similarity(getattr(lost, "photo_path", None),
+                                   getattr(found, "photo_path", None))
+    parts["visual"] = visual["score"] if visual else None
     score = combine(parts)
-    return score, {"parts": {k: (round(v, 3) if v is not None else None) for k, v in parts.items()},
-                   "reasons": reasons(parts)}
+    breakdown = {"parts": {k: (round(v, 3) if v is not None else None) for k, v in parts.items()},
+                 "reasons": reasons(parts)}
+    if visual:
+        breakdown["visual_meta"] = {k: v for k, v in visual.items() if k != "score"}
+    return score, breakdown
+
+
+def rank_visual_candidates(
+    pool: list[tuple[Item, float, dict]], existing_ids: set[int], limit: int = 5,
+) -> list[tuple[Item, float, dict]]:
+    """Select additional candidates from learned visual similarity only."""
+    limit = max(0, min(limit, VISUAL_CANDIDATE_LIMIT))
+    eligible = [entry for entry in pool
+                if entry[0].id not in existing_ids
+                and isinstance(entry[2].get("score"), (int, float))
+                and str(entry[2].get("method", "")).startswith("fastembed:")]
+    return sorted(eligible, key=lambda entry: (-entry[2]["score"], entry[0].id))[:limit]
 
 
 def run_matching(db: Session, item_id: int) -> int:
@@ -217,10 +241,29 @@ def run_matching(db: Session, item_id: int) -> int:
         ).all()
         candidates.update({cand.id: (cand, 1 - dist) for cand, dist in overlap})
 
+    visual_candidates: dict[int, dict] = {}
+    if settings.visual_shadow_enabled and item.photo_path:
+        visual_pool = db.execute(
+            select(Item, distance).where(*base, Item.category == item.category, Item.photo_path.is_not(None))
+            .order_by(Item.created_at.desc(), Item.id.asc()).limit(VISUAL_POOL_LIMIT)
+        ).all()
+        ranked_pool = []
+        for cand, dist in visual_pool:
+            if cand.id in candidates:
+                continue
+            visual = visual_similarity(item.photo_path, cand.photo_path)
+            ranked_pool.append((cand, 1 - dist, visual))
+        selected = rank_visual_candidates(ranked_pool, set(candidates), limit=VISUAL_CANDIDATE_LIMIT)
+        for cand, cosine, visual in selected:
+            candidates[cand.id] = (cand, cosine)
+            visual_candidates[cand.id] = visual
+
     created: list[Match] = []
     for cand, cosine in candidates.values():
         lost, found = (item, cand) if item.kind == "lost" else (cand, item)
-        score, breakdown = score_pair(lost, found, cosine)
+        score, breakdown = score_pair(lost, found, cosine, visual_candidates.get(cand.id))
+        if cand.id in visual_candidates:
+            breakdown["visual_meta"]["candidate_added"] = True
         if score < settings.match_min_score:
             continue
         existing = db.scalar(select(Match).where(

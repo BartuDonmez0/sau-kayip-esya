@@ -187,3 +187,6 @@ Bir işi bitmiş saymadan önce: `npx tsc --noEmit`, `pytest`, `docker compose u
 7. Çift onay ve otomatik eşleşme için backend testleri (şu an yalnız eşleştirme ve webhook testleri var).
 
 Denenmemiş: gerçek telefonda Expo Go, gerçek DeepSeek anahtarı, `scripts/kurulum.ps1` (Windows), Linux'ta IP algılama.
+
+## 28 Ekim 2026 · Kullanıcı yolculuğu geliştirmesi
+Yeni akış ve API ayrıntıları `docs/kullanici-yolculugu.md` dosyasında. Fotoğraf için yerel CLIP kategori önerisi, kalite uyarıları, gizli ayrıntıyı düzenleme, çift onay sonrası teslim planı ve içerik toplamayan yönetici ölçümleri eklendi. Görsel benzerlik yalnız deneysel yönetici ölçümüdür; eşleştirme skoruna katılmaz. Kullanıcının güncel talebi: yalnız sistemsel/otomatik test yap; görsel ve fiziksel testleri kullanıcı yapacak.

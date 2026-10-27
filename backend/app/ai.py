@@ -2,12 +2,13 @@
 
 - OCR: Tesseract (Türkçe + İngilizce), yerel. Kart/kimlik üzerindeki yazıları okur.
 - Renk: fotoğrafın orta bölgesindeki baskın renk (Pillow), yerel.
-- DeepSeek (anahtar varsa): OCR metni + renkten kategori, başlık, marka ve kişisel bilgileri
-  (isim, tarih, numara) yapılandırır. DeepSeek görsel görmez; yalnız okunan yazıyla çalışır.
+- CLIP (model önbellekteyse): fotoğraftan yerel kategori önerisi üretir; belirsizse OCR/rules kullanılır.
+- DeepSeek (anahtar varsa): OCR metninden kişisel tanımlayıcıları çıkarır; görsel görmez.
 - Embedding: çok dilli MiniLM (fastembed/ONNX), yerel. İnternet ve anahtar gerekmez.
 Anahtar yoksa ya da DeepSeek düşerse OCR + anahtar kelime kuralları devam eder.
 """
 import colorsys
+import re
 import io
 import json
 import logging
@@ -31,8 +32,31 @@ COLORS = [
     "siyah", "beyaz", "gri", "kahverengi", "bej", "kirmizi", "turuncu", "sari",
     "yesil", "mavi", "lacivert", "mor", "pembe", "gumus", "altin", "cok_renkli",
 ]
+CATEGORY_TITLES = {
+    "cuzdan": "cüzdan", "anahtar": "anahtar", "telefon": "telefon",
+    "kimlik_kart": "kart", "kitap_defter": "kitap veya defter",
+    "canta": "çanta", "elektronik": "elektronik eşya", "gozluk": "gözlük",
+    "kiyafet": "kıyafet", "taki_saat": "takı veya saat",
+}
+COLOR_TITLES = {"kirmizi": "kırmızı", "sari": "sarı", "yesil": "yeşil",
+                "gumus": "gümüş", "altin": "altın", "cok_renkli": "çok renkli"}
+OCR_BRANDS = {
+    "samsung": "Samsung", "apple": "Apple", "sony": "Sony", "jbl": "JBL",
+    "lenovo": "Lenovo", "asus": "Asus", "logitech": "Logitech",
+    "xiaomi": "Xiaomi", "huawei": "Huawei", "eastpak": "Eastpak",
+    "nike": "Nike", "adidas": "Adidas",
+}
 
 # DeepSeek yokken OCR metninden kategori tahmini.
+VISION_CATEGORY_PROMPTS = {
+    "cuzdan": "a photo of a wallet or purse", "anahtar": "a photo of keys or a keychain",
+    "telefon": "a photo of a mobile phone", "kimlik_kart": "a photo of an identity card or student ID",
+    "kitap_defter": "a photo of a book or notebook", "canta": "a photo of a bag or backpack",
+    "elektronik": "a photo of electronic accessories or a USB device", "gozluk": "a photo of eyeglasses",
+    "kiyafet": "a photo of clothing", "taki_saat": "a photo of jewelry or a wristwatch",
+    "diger": "a photo of another personal item",
+}
+
 KEYWORD_CATEGORIES = [
     ("kimlik_kart", ("kimlik", "identity", "ogrenci", "student", "visa", "mastercard", "troy", "banka", "ehliyet")),
     ("telefon", ("iphone", "samsung", "xiaomi", "huawei", "redmi", "oppo")),
@@ -97,7 +121,43 @@ def _deepseek(ocr_text: str, color: str) -> dict:
     return json.loads(resp.json()["choices"][0]["message"]["content"])
 
 
-def analyze_photo(jpeg: bytes) -> dict:
+@lru_cache(maxsize=1)
+def _vision_models():
+    from fastembed import TextEmbedding
+
+    from .visual import _image_model
+
+    return (_image_model(),
+            TextEmbedding(model_name=settings.visual_text_model, cache_dir=settings.embed_cache_dir))
+
+
+@lru_cache(maxsize=1)
+def _vision_prompt_vectors():
+    _, text_model = _vision_models()
+    categories = tuple(VISION_CATEGORY_PROMPTS)
+    vectors = tuple(tuple(_unit([float(v) for v in vector])) for vector in
+                    text_model.embed([VISION_CATEGORY_PROMPTS[c] for c in categories]))
+    return categories, vectors
+
+
+def _vision_category(image_path: str | None) -> str | None:
+    if not image_path or not settings.visual_image_model or not settings.visual_text_model:
+        return None
+    try:
+        image_model, _ = _vision_models()
+        image_vec = _unit([float(v) for v in next(iter(image_model.embed([image_path])))])
+        categories, text_vecs = _vision_prompt_vectors()
+        scores = sorted(((sum(a * b for a, b in zip(image_vec, vector)), category)
+                         for category, vector in zip(categories, text_vecs)), reverse=True)
+        best, second = scores[0], scores[1]
+        # Conservative zero-shot threshold and margin; otherwise rely on OCR/rules.
+        return best[1] if best[0] >= 0.20 and best[0] - second[0] >= 0.025 else None
+    except Exception as exc:
+        log.info("CLIP önerisi kullanılamadı; OCR sonucu korunuyor: %s", exc)
+        return None
+
+
+def analyze_photo(jpeg: bytes, image_path: str | None = None) -> dict:
     """Her zaman category/title/color/description/visible_text içeren bir sözlük döner;
     `source` hangi yolun kullanıldığını söyler."""
     img = Image.open(io.BytesIO(jpeg)).convert("RGB")
@@ -107,16 +167,63 @@ def analyze_photo(jpeg: bytes) -> dict:
         "source": "local", "category": guess_category(text), "title": "", "color": color, "brand": "",
         "description": "", "visible_text": text, "names": [], "dates": [], "numbers": [],
     }
+    ocr_category = result["category"]
+    vision_category = _vision_category(image_path) if ocr_category == "diger" else None
+    if vision_category and ocr_category == "diger":
+        result["category"] = vision_category
+        result["source"] = "fastembed_clip"
     if settings.deepseek_api_key and text:
         try:
             ds = _deepseek(text, color)
-            result.update({k: ds[k] for k in ("title", "brand", "description", "names", "dates", "numbers") if ds.get(k)})
-            if ds.get("category") in CATEGORIES:
+            result.update({k: ds[k] for k in ("title", "brand", "description") if isinstance(ds.get(k), str)})
+            ocr_words = set(re.findall(r"[a-z0-9]+", normalize(text)))
+            ocr_digits = "".join(re.findall(r"\d", text))
+            for key in ("names", "dates", "numbers"):
+                values = ds.get(key)
+                accepted = []
+                if isinstance(values, list):
+                    for value in values[:20]:
+                        if not isinstance(value, str) or len(value) > 80:
+                            continue
+                        digits = "".join(re.findall(r"\d", value))
+                        words = set(re.findall(r"[a-z0-9]+", normalize(value)))
+                        if (digits and digits in ocr_digits) or (words and words <= ocr_words):
+                            accepted.append(value)
+                result[key] = accepted
+            if ds.get("category") in CATEGORIES and ocr_category == "diger" and not vision_category:
                 result["category"] = ds["category"]
-            result["source"] = "deepseek"
+            result["source"] = "deepseek" if not vision_category else "fastembed_clip"
         except Exception as exc:  # ağ yok, bakiye bitti, beklenmeyen yanıt
             log.warning("DeepSeek başarısız, yerel sonuç kullanılıyor: %s", exc)
+    result["category"] = result.get("category") if result.get("category") in CATEGORIES else guess_category(text)
+    category_title = CATEGORY_TITLES.get(result["category"], "")
+    if result["category"] == "kimlik_kart" and any(word in normalize(text) for word in ("student", "ogrenci")):
+        category_title = "öğrenci kartı"
+    color_title = COLOR_TITLES.get(result["color"], result["color"]) if result.get("color") else None
+    result["title"] = (f"{color_title.capitalize()} {category_title}" if color_title else category_title.capitalize())
+    # Public copy uses fixed category/color labels; model prose cannot expose OCR personal data.
+    result["description"] = ""
+    ocr_normalized = normalize(text)
+    result["brand"] = next((label for name, label in OCR_BRANDS.items()
+                            if re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", ocr_normalized)), "")
+    result["quality_warnings"] = image_quality_warnings(img)
     return result
+
+
+def image_quality_warnings(img: Image.Image) -> list[str]:
+    """Cheap advisory checks; low quality never blocks upload."""
+    gray = ImageOps.grayscale(img).resize((min(256, img.width), min(256, img.height)))
+    pixels = list(gray.getdata())
+    mean = sum(pixels) / max(len(pixels), 1)
+    variance = sum((p - mean) ** 2 for p in pixels) / max(len(pixels), 1)
+    warnings = []
+    if min(img.size) < 160 or variance < 45:
+        warnings.append("Fotoğraf bulanık veya ayrıntılar zor seçiliyor; daha net bir fotoğraf deneyebilirsin.")
+    if mean < 48:
+        warnings.append("Fotoğraf karanlık görünüyor; daha aydınlık bir ortamda tekrar çekebilirsin.")
+    elif mean > 225:
+        warnings.append("Fotoğraf çok aydınlık görünüyor; parlamayı azaltıp tekrar çekebilirsin.")
+    return warnings
 
 
 @lru_cache(maxsize=1)

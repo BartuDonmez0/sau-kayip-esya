@@ -8,7 +8,7 @@ import { useTheme } from '@/lib/theme';
 
 export type TabDef = Record<string, { title: string; Icon: typeof HomeIcon }>;
 
-/** Alt sekmeler: aktif sekmenin üstünde sarı çizgi, isteğe bağlı sayı rozeti. */
+/** Aktif sekme yumuşak bir yüzeyle ayrılır; okunmamış rozetleri metinle de açıklanır. */
 export default function TabBar({ state, emitter, navigateToTab, tabs, badges = {} }: BottomTabBarProps & {
   tabs: TabDef; badges?: Record<string, number>;
 }) {
@@ -16,7 +16,7 @@ export default function TabBar({ state, emitter, navigateToTab, tabs, badges = {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flexDirection: 'row', backgroundColor: t.tabBg, borderTopWidth: 1, borderColor: t.rule,
-      height: 66 + Math.max(insets.bottom, 8), paddingBottom: Math.max(insets.bottom, 8), paddingHorizontal: 6 }}>
+      minHeight: 72 + Math.max(insets.bottom, 8), paddingTop: 8, paddingBottom: Math.max(insets.bottom, 8), paddingHorizontal: 8 }}>
       {state.routes.map((route, i) => {
         const tab = tabs[route.name];
         if (!tab) return null;
@@ -24,23 +24,22 @@ export default function TabBar({ state, emitter, navigateToTab, tabs, badges = {
         const c = active ? t.accent : t.soft;
         const badge = badges[route.name] ?? 0;
         return (
-          <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: active }}
+          <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={`${tab.title}${badge > 0 ? `, ${badge} okunmamış` : ''}`}
             onPress={() => {
               const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!active && !e.defaultPrevented) navigateToTab(route.key);
             }}
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-            <View style={{ position: 'absolute', top: -1, left: '30%', right: '30%', height: 2, backgroundColor: active ? t.yellow : 'transparent' }} />
-            <View style={{ width: 40, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+            style={({ pressed }) => ({ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 16, opacity: pressed ? 0.7 : 1 })}>
+            <View style={{ width: 60, height: 32, borderRadius: 16, backgroundColor: active ? t.accentSoft : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
               <tab.Icon color={c} />
               {badge ? (
-                <View style={{ position: 'absolute', top: -5, right: -2, minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9,
-                  backgroundColor: t.yellow, borderWidth: 2, borderColor: t.tabBg, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontFamily: fonts.bold, fontSize: 10.5, lineHeight: 12, color: '#15130F' }}>{badge}</Text>
+                <View style={{ position: 'absolute', top: -4, right: 0, minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 9,
+                  backgroundColor: t.lost, borderWidth: 2, borderColor: t.tabBg, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 10.5, lineHeight: 12, color: t.onSolid }}>{badge > 99 ? '99+' : badge}</Text>
                 </View>
               ) : null}
             </View>
-            <Text style={{ fontFamily: fonts.semi, fontSize: 11, color: c }}>{tab.title}</Text>
+            <Text style={{ fontFamily: active ? fonts.bold : fonts.medium, fontSize: 12, color: c }}>{tab.title}</Text>
           </Pressable>
         );
       })}

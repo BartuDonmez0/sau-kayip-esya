@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     embed_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     embed_cache_dir: str = "/opt/models"
     embed_dim: int = 384
+    visual_shadow_enabled: bool = True
+    # Optional FastEmbed local image model; blank keeps the dependency-free descriptor.
+    visual_image_model: str = "Qdrant/clip-ViT-B-32-vision"
+    visual_text_model: str = "Qdrant/clip-ViT-B-32-text"
 
     # Boş veritabanında demo kullanıcı ve ilanlarını otomatik ekler.
     seed_demo: bool = False

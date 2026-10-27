@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -19,6 +20,10 @@ from ..security import current_member, current_user
 from ..text import extract_identifiers, identifiers_from_analysis
 
 router = APIRouter(tags=["items"])
+
+class ItemDetailsIn(BaseModel):
+    secret_details: str = Field(default="", max_length=1000)
+
 
 CATEGORY_LABELS = {
     "cuzdan": "Cüzdan", "anahtar": "Anahtar", "telefon": "Telefon", "kimlik_kart": "Kimlik / kart",
@@ -48,7 +53,7 @@ def upload_photo(file: UploadFile = File(...), user: User = Depends(current_memb
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(jpeg)
 
-    analysis = ai.analyze_photo(jpeg)
+    analysis = ai.analyze_photo(jpeg, image_path=str(path))
     db.add(Upload(id=upload_id, owner_id=user.id, path=str(path), analysis=analysis))
     db.commit()
     return UploadOut(
@@ -62,6 +67,7 @@ def upload_photo(file: UploadFile = File(...), user: User = Depends(current_memb
         ),
         private_info_found=len(identifiers_from_analysis(analysis)),
         source=analysis["source"],
+        quality_warnings=analysis.get("quality_warnings", []),
     )
 
 
@@ -116,6 +122,26 @@ def item_out(item: Item, matches: list[Match] | None = None) -> ItemOut:
         has_photo=item.photo_path is not None, secret_details=item.secret_details,
         match_count=len(matches),
     )
+
+
+@router.patch("/items/{item_id}/details", response_model=ItemOut)
+def update_item_details(item_id: int, body: ItemDetailsIn, tasks: BackgroundTasks,
+                        user: User = Depends(current_member), db: Session = Depends(get_db)):
+    item = db.get(Item, item_id)
+    if item is None or item.owner_id != user.id:
+        raise HTTPException(404, "İlan bulunamadı")
+    if item.status != "open":
+        raise HTTPException(409, "Yalnız açık ilanların gizli bilgisi güncellenebilir")
+    uploads = db.scalars(select(Upload).where(Upload.path == item.photo_path)).all() if item.photo_path else []
+    photo_ids = set()
+    for upload in uploads:
+        photo_ids.update(identifiers_from_analysis(upload.analysis or {}))
+    retained_ids = set(item.identifiers or []) - extract_identifiers(item.secret_details or "")
+    item.secret_details = body.secret_details.strip()
+    item.identifiers = sorted(retained_ids | photo_ids | extract_identifiers(item.secret_details))
+    db.commit()
+    tasks.add_task(_match_in_background, item.id)
+    return item_out(item)
 
 
 @router.get("/items/mine", response_model=list[ItemOut])

@@ -51,3 +51,11 @@ Ağırlıklar ve sınırlar `matching.py` başında sabit. Değiştirirsen `test
 - Tesseract el yazısı ve eğik/parlak kartlarda zayıf.
 - Hash/embedding kosinüs aralıkları birkaç örnekle ayarlandı; gerçek veriyle kalibrasyon gerekir.
 - Eşleştirme yalnız yeni ilan eklenince çalışır; eski ilanlar yeniden puanlanmaz.
+
+## Görsel destek ve ilan kalitesi (28 Ekim 2026)
+
+Yerel CLIP modeli fotoğraftan kategori önerir; Tesseract tur+eng yazıyı, mevcut renk analizi baskın rengi çıkarır. Güven zayıfsa kategori uydurulmaz, OCR/kural sonucu korunur. Öneriler kullanıcı tarafından düzenlenir. Kişisel tanımlayıcılar genel taslağa taşınmaz.
+
+Görsel kanal, metin benzerliğinde ilk 50'ye giremeyen adayları da araştırır: son 90 günün aynı kategorideki en yeni en fazla 100 açık fotoğraflı ilanından en fazla 5 ek aday. Kendi ilanı ve aynı tür ilanlar dışlanır. Yalnız öğrenilmiş model çıktısı bu aday yolunda kullanılır; renk/kenar yedeği otomatik aday üretmez.
+
+Adaylar mevcut kanıt, tarih, konum ve metin bileşenleriyle puanlanır. Görsel benzerlik toplam skora katılmaz; yalnız yönetici ayrıntısında ayrı deneysel ölçüm olarak görünür. Böylece görsel benzerlik sahiplik kanıtı yerine geçmez. Gerçek kampüs fotoğraflarıyla kalibrasyon gereklidir.

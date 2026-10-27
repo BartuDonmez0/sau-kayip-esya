@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .journey import router as journey_router
 from .config import settings
 from .db import init_db
 from .realtime import hub
@@ -30,6 +31,7 @@ app.include_router(auth.router)
 app.include_router(items.router)
 app.include_router(matches.router)
 app.include_router(admin.router)
+app.include_router(journey_router)
 
 
 @app.get("/health")

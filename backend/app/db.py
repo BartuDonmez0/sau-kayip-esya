@@ -36,6 +36,10 @@ def init_db() -> None:
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false"))
         conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS owner_ok boolean NOT NULL DEFAULT false"))
         conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS finder_ok boolean NOT NULL DEFAULT false"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_meeting_place varchar(120)"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_proposed_at timestamptz"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_proposed_by integer REFERENCES users(id)"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_status varchar(24)"))
         # Tek taraflı onay döneminden kalan approved eşleşmeler iki taraflı sayılır.
         conn.execute(text("UPDATE matches SET owner_ok = true, finder_ok = true WHERE status IN ('approved', 'returned')"))
         # Elle istek/kabul akışından otomatik eşleşmeye geçiş: eşiği geçen açık adaylar sohbete döner.

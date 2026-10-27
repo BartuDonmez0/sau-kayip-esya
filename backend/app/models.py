@@ -84,6 +84,10 @@ class Match(Base):
     finder_ok: Mapped[bool] = mapped_column(default=False)
     claim_message: Mapped[str | None] = mapped_column(Text)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivery_meeting_place: Mapped[str | None] = mapped_column(String(120))
+    delivery_proposed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivery_proposed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    delivery_status: Mapped[str | None] = mapped_column(String(24))  # proposed | confirmed | reschedule_requested
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     lost_item: Mapped[Item] = relationship(foreign_keys=[lost_item_id])

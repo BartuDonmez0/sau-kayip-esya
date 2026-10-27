@@ -68,6 +68,12 @@ export default function AdminMatchDetail() {
         })}
       </Card>
 
+      {m.visual_meta ? <Card style={{ gap: 8 }}>
+        <Eyebrow>Görsel karşılaştırma · deneysel</Eyebrow>
+        <Text style={st.muted}>{m.parts.visual == null ? 'İki fotoğraf karşılaştırılamadı.' : `Benzerlik: %${Math.round(m.parts.visual * 100)}`}</Text>
+        <Text style={st.note}>{m.visual_meta.method.startsWith('fastembed:') ? 'Yerel CLIP görsel modeli' : 'Yerel renk ve kenar karşılaştırması'}. Bu değer toplam skora ve otomatik eşleşmeye katılmaz. Gerçek fotoğraflarla kalibrasyon bekliyor.</Text>
+      </Card> : null}
+
       <AdminItemCard item={m.lost} />
       <AdminItemCard item={m.found} />
 

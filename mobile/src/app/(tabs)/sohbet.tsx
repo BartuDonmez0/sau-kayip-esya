@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, Text, View } from 'react-native';
 
 import { caps, Card, Header, Notice, Screen, useStyles } from '@/components/ui';
 import { ChatSummary } from '@/lib/api';
@@ -34,7 +34,8 @@ export default function Chats() {
         <Text style={st.note}>{connected ? 'Canlı bağlı' : 'Bağlanıyor…'}</Text>
       </View>
       {error ? <Notice tone="warn">{error}</Notice> : null}
-      {list.length === 0 && !loading ? (
+      {loading && list.length === 0 ? <ActivityIndicator accessibilityLabel="Sohbetler yükleniyor" color={t.accent} /> : null}
+      {list.length === 0 && !loading && !error ? (
         <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 8 }}>
           <Text style={{ fontSize: 30 }}>💬</Text>
           <Text style={[st.title, { textAlign: 'center' }]}>Henüz sohbet yok</Text>
