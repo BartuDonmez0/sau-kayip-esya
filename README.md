@@ -34,7 +34,7 @@ Tek komut (`.env`'yi rastgele parolalarla üretir, başlatır, telefon adresleri
 ./scripts/kurulum.sh                                             # macOS / Linux
 powershell -ExecutionPolicy Bypass -File scripts\kurulum.ps1     # Windows
 ```
-Ayrıntı ve sorun giderme: [docs/kurulum.md](docs/kurulum.md). Claude Code ile geliştirme notları: [CLAUDE.md](CLAUDE.md).
+Ayrıntı ve sorun giderme: [docs/kurulum.md](docs/kurulum.md). Yapay zekâ ajanlarıyla (Codex, Claude) geliştirme notları: [AGENTS.md](AGENTS.md).
 | Servis | Adres |
 |---|---|
 | Web uygulaması (React Native Web + nginx) | `http://<bilgisayar-ip>:18300` |
