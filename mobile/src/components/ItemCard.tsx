@@ -12,7 +12,8 @@ export default function ItemCard({ item }: { item: Item }) {
   const st = useStyles();
   const lost = item.kind === 'lost';
   const returned = item.status === 'returned';
-  const cta = returned ? 'Teslim edildi'
+  const cta = item.needs_answer ? 'Hâlâ arıyor musun? Yanıtla  →'
+    : returned ? 'Teslim edildi'
     : item.status === 'closed' ? 'İlan kapatıldı'
     : item.status === 'matched' ? 'Eşleşme bulundu · ayrıntıları gör  →'
     : item.match_count ? `${item.match_count} eşleşme · ayrıntıları gör  →`

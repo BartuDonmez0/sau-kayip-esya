@@ -1,9 +1,11 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackIcon, HandIcon, LensIcon, SealIcon } from '@/components/icons';
+import { FinderCodeEntry, OwnerCode } from '@/components/Handover';
+import ReportSheet from '@/components/ReportSheet';
 import { caps } from '@/components/ui';
 import { api, ChatMessage, Match } from '@/lib/api';
 import { CATEGORIES, fonts, space } from '@/lib/constants';
@@ -44,6 +46,7 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const loadMatch = useCallback(() => api.match(matchId).then(setM).catch((e) => notify('Yüklenemedi', e.message)), [matchId]);
@@ -137,6 +140,12 @@ export default function ChatScreen() {
           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: accent }} />
           <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.semi, fontSize: 12, color: t.chatHeaderInk }}>{m.other.title}</Text>
         </Pressable>
+        {(m.status === 'chatting' || m.status === 'approved') && !m.reported ? (
+          <Pressable onPress={() => setReporting(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Şikayet et"
+            style={{ width: 32, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: t.chatHeaderInk }}>⋮</Text>
+          </Pressable>
+        ) : null}
       </View>
       {!connected ? (
         <Text style={{ textAlign: 'center', fontFamily: fonts.medium, fontSize: 12, color: t.soft, paddingVertical: 4, backgroundColor: t.card }}>
@@ -210,6 +219,7 @@ export default function ChatScreen() {
           </View>
         ) : null}
         {m.status === 'rejected' ? <SystemNote>Bu sohbet kapatıldı. İlanın aramaya devam ediyor.</SystemNote> : null}
+        {m.reported ? <SystemNote>Şikayetin yönetime iletildi.</SystemNote> : null}
         {m.status === 'returned' && m.can_message ? (
           <Pressable onPress={() => setDraft('Teşekkür ederim, eşyayı teslim ettiğin için.')} accessibilityRole="button"
             style={{ alignSelf: 'center', marginTop: space.md, paddingHorizontal: 14, minHeight: 40, borderRadius: 20, borderWidth: 1, borderColor: t.rule, justifyContent: 'center' }}>
@@ -223,10 +233,9 @@ export default function ChatScreen() {
         {m.status === 'chatting' ? <ConfirmDock m={m} busy={busy}
           onConfirm={() => act(() => api.approve(matchId))}
           onReject={() => confirmAction('Sohbeti kapat', 'Bu eşleşme kapanacak, ilanın aramaya devam eder.', 'Kapat', () => act(() => api.reject(matchId)))} /> : null}
-        {m.status === 'approved' ? (
-          <DockBar text={owner ? 'Eşyanı aldın mı?' : 'Eşyayı teslim ettin mi?'}>
-            <Pill title={owner ? 'Teslim aldım' : 'Teslim ettim'} color={t.found} disabled={busy} onPress={() => act(() => api.returned(matchId))} />
-          </DockBar>
+        {m.status === 'approved' && owner && m.handover_code ? <OwnerCode code={m.handover_code} /> : null}
+        {m.status === 'approved' && !owner ? (
+          <FinderCodeEntry busy={busy} onSubmit={(code) => act(() => api.returned(matchId, code))} />
         ) : null}
 
         {m.can_message && messages.length === 0 ? (
@@ -264,6 +273,19 @@ export default function ChatScreen() {
           </View>
         ) : null}
       </View>
+      <ReportSheet visible={reporting} busy={busy} onClose={() => setReporting(false)}
+        onSubmit={async (data) => {
+          setBusy(true);
+          try {
+            setM(await api.report(matchId, data));
+            setReporting(false);
+            notify('Şikayetin iletildi', data.block ? 'Sohbet kapatıldı, ilanın aramaya devam ediyor.' : 'Yönetim inceleyecek.');
+          } catch (e: any) {
+            notify('Gönderilemedi', e.message);
+          } finally {
+            setBusy(false);
+          }
+        }} />
     </KeyboardAvoidingView>
   );
 }
@@ -379,16 +401,6 @@ function SystemNote({ children }: { children: string }) {
   );
 }
 
-/** Yazma kutusunun üstünde sabit duran durum/aksiyon satırı. */
-function DockBar({ text, children }: { text: string; children?: ReactNode }) {
-  const { t } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingTop: 10, paddingBottom: 2 }}>
-      <Text style={{ flex: 1, fontFamily: children ? fonts.semi : fonts.body, fontSize: 13.5, color: children ? t.ink : t.soft }}>{text}</Text>
-      {children}
-    </View>
-  );
-}
 
 function Pill({ title, onPress, ghost, disabled, color }: {
   title: string; onPress: () => void; ghost?: boolean; disabled?: boolean; color: string;

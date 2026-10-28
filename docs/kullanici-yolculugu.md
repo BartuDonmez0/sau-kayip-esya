@@ -42,3 +42,9 @@ Gerçek kullanıcı görüşmeleri ve gerçek fotoğraf kalibrasyonu yapılmış
 
 ## Görsel tercih
 Sıcak açık zemin, WhatsApp tarzı yeşil sohbet başlığı ve yeşil/beyaz mesaj balonları korunur. Eşleşme açıklaması mesaj alanını kaplamayan kısa bilgi olarak gösterilir. Kullanıcı, soğuk mavi/gri dashboard görünümünü tercih etmiyor. Görsel ve fiziksel testleri kullanıcı yapar; ajan otomatik sistem kontrolleriyle doğrular.
+
+## Güven ve bakım (28 Ekim 2026)
+- **Teslim kodu**: Çift onaydan sonra sahibe 4 haneli kod gösterilir. Bulan kişi buluşmada bu kodu girince teslim tamamlanır; sahip tek başına "teslim aldım" diyemez. 5 hatalı denemede kilitlenir.
+- **Şikayet / engelle**: Sohbet başlığındaki ⋮ ile karşı taraf yönetime bildirilir; istenirse sohbet de kapanır. Karşı taraf kimin şikayet ettiğini görmez. Yönetici şikayeti inceler, sohbeti okur, gerekirse hesabı askıya alır.
+- **Bildirimler**: Web'de sekme arka plandayken tarayıcı bildirimi. Derlenmiş uygulamada Expo push (Expo Go'da uzaktan push yok). Bildirim metninde mesaj içeriği yer almaz.
+- **İlan süresi**: 30 gün sonra "Hâlâ arıyor musun?" sorulur; uzatılırsa yeniden eşleştirilir, 7 gün cevap gelmezse ilan kapanır. Günde bir kez açık kayıp ilanları yeniden eşleştirilir.

@@ -34,7 +34,8 @@ def journey(status="approved"):
                             description="", ai_description=None, photo_path=None, secret_details="")
     match = SimpleNamespace(id=7, status=status, lost_item=lost, found_item=found, score=.9,
                             owner_ok=True, finder_ok=True, delivery_status=None,
-                            delivery_meeting_place=None, delivery_proposed_at=None, delivery_proposed_by=None)
+                            delivery_meeting_place=None, delivery_proposed_at=None, delivery_proposed_by=None,
+                            handover_code="1234")
     return match, FakeDB(match), SimpleNamespace(id=1), SimpleNamespace(id=2)
 
 

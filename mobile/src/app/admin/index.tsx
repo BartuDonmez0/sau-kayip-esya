@@ -34,6 +34,7 @@ export default function AdminHome() {
           <Stat label="Aday" value={ms.suggested ?? 0} />
           <Stat label="Kapatılan" value={ms.rejected ?? 0} />
           <Stat label="Mesaj" value={s.messages} />
+          <Stat label="Açık şikayet" value={s.reports_open} kind={s.reports_open ? "lost" : undefined} />
         </View>
       ) : null}
       {s ? (

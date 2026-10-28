@@ -41,7 +41,13 @@
         }
       ],
       "expo-font",
-      "expo-system-ui"
+      "expo-system-ui",
+      [
+        "expo-notifications",
+        {
+          "color": "#167049"
+        }
+      ]
     ],
     "scheme": "saukayip",
     "experiments": {

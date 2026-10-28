@@ -9,7 +9,8 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 | `POST /auth/register` | `{email, password(≥8), full_name, phone?}` | Yalnız izinli e-posta alanları. Döner: `{token, user}` |
 | `POST /auth/login` | `{email, password}` | 5 hatalı denemede 15 dk kilit (429) |
 | `POST /auth/token` | form: `username`, `password` | Swagger "Authorize" için (OAuth2 password) |
-| `GET /auth/me` | — | |
+| `GET /auth/me` | — | Askıdaki hesap 403 alır |
+| `POST /auth/push-token` | `{token}` | Expo push token'ı kaydet; `null` siler (çıkışta) |
 
 ## İlan
 | Uç | Not |
@@ -17,6 +18,7 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 | `POST /uploads` | multipart `file`. Döner: `{upload_id, suggestion{category,title,color,brand,description}, private_info_found, source}`. `source`: `deepseek` ya da `local` |
 | `POST /items` | `{kind, category, title, description, color?, brand?, location_name?, lat?, lng?, event_date, upload_id?, secret_details}`. Eşleştirme arka planda başlar |
 | `GET /items/mine` | Kendi ilanların + `match_count` (kurulmuş eşleşme sayısı; skor yok) |
+| `POST /items/{id}/extend` | "Hâlâ arıyorum": süre 30 gün yenilenir, ilan yeniden eşleştirilir. `ItemOut.needs_answer` hatırlatma bekliyor demek |
 | `DELETE /items/{id}` | İlanı kapatır (`closed`), silmez |
 | `GET /items/{id}/photo` | Sahibi ya da onaylı eşleşmedeki karşı taraf |
 | `GET /items/{id}/matches` | İlanın kurulmuş eşleşmeleri (chatting/approved/returned) |
@@ -30,7 +32,8 @@ Kimlik gerektiren uçlar: `Authorization: Bearer <token>`. Hata gövdesi: `{"det
 | `GET /matches/{id}` | iki taraf | Yanıt role göre süzülür (`role`: owner/finder) |
 | `POST /matches/{id}/reject` | iki taraf | chatting → rejected ("Benim değil") |
 | `POST /matches/{id}/approve` | iki taraf | Kendi onayını verir (`my_ok`). İkisi de onaylayınca chatting → approved, ad/iletişim açılır, aynı eşyanın diğer açık eşleşmeleri rejected. Tek onayda `match.confirmed` olayı |
-| `POST /matches/{id}/returned` | iki taraf | approved → returned; iki ilan da returned |
+| `POST /matches/{id}/returned` `{code}` | bulan | approved → returned. `code`: sahibe gösterilen 4 haneli teslim kodu (`MatchOut.handover_code`, yalnız sahipte). Yanlış kod 400, 5 hatadan sonra 429 |
+| `POST /matches/{id}/report` `{reason, note?, block}` | iki taraf | `reason`: spam, harassment, fake_claim, other. `block` ise chatting/approved → rejected. Aynı sohbet için bir kez |
 | `GET /matches/{id}/messages` | iki taraf | `[{id, mine, sender, body, created_at, read}]`; gelenleri okundu işaretler |
 | `POST /matches/{id}/messages` `{body}` | iki taraf | Yalnız chatting/approved; dakikada 20 |
 | `GET /chats` | — | Sohbet listesi: `{match_id, status, title, name, last_message, last_at, unread, pending_my_answer, other_online}` |
@@ -58,6 +61,9 @@ Giriş: `admin` / `ADMIN_PASSWORD` (varsayılan `admin`). Yönetici `/items` ve 
 | `GET /admin/users/{id}/items` | Kullanıcının ilanları (gizli bilgi dahil) |
 | `GET /admin/items` | Tüm ilanlar |
 | `GET /admin/matches` | Tüm eşleşmeler, adaylar dahil: `{score, percent, auto, parts{bileşen: 0-1}, reasons, lost, found, message_count, last_message_at}` |
+| `GET /admin/reports` | Şikayetler (açıklar üstte) |
+| `POST /admin/reports/{id}/resolve` | Şikayeti çözüldü işaretle |
+| `POST /admin/users/{id}/suspend` `{suspended}` | Hesabı askıya al / kaldır |
 | `GET /admin/matches/{id}/messages` | Sohbetin tamamı, gönderen adı ve rolüyle |
 
 ## Webhook olayları

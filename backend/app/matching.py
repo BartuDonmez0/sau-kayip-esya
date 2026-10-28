@@ -17,13 +17,14 @@ import math
 from datetime import date, datetime, timedelta, timezone
 from difflib import SequenceMatcher
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .models import Item, Match
 from .text import secret_tokens
+from .notifications import push
 from .realtime import hub
 from .webhooks import emit, match_payload
 from .visual import visual_similarity
@@ -229,7 +230,9 @@ def run_matching(db: Session, item_id: int) -> int:
     other_kind = "found" if item.kind == "lost" else "lost"
     since = datetime.now(timezone.utc) - timedelta(days=90)
     base = (Item.kind == other_kind, Item.status == "open", Item.owner_id != item.owner_id,
-            Item.embed_source == item.embed_source, Item.created_at >= since)
+            Item.embed_source == item.embed_source,
+            # Uzatılan ("hâlâ arıyorum") ilanlar 90 günden eski olsa da aday kalır.
+            or_(Item.created_at >= since, Item.active_until >= datetime.now(timezone.utc)))
 
     distance = Item.embedding.cosine_distance(item.embedding).label("distance")
     nearest = db.execute(select(Item, distance).where(*base).order_by(distance).limit(50)).all()
@@ -286,6 +289,7 @@ def run_matching(db: Session, item_id: int) -> int:
         for mine, other in ((m.lost_item, m.found_item), (m.found_item, m.lost_item)):
             hub.publish(mine.owner_id, {"type": "match", "event": "match.created", "match_id": m.id,
                                         "status": m.status, "title": other.title, "by_me": False})
+            push([mine.owner_id], "match.created", other.title, {"match_id": m.id})
     return len(created)
 
 

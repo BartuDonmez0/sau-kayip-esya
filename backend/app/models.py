@@ -23,6 +23,10 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(30))
     # Yönetici yalnız izler (eşleşmeler, kullanıcılar, sohbetler); ilan vermez.
     is_admin: Mapped[bool] = mapped_column(default=False)
+    # Yönetici şikayet üzerine askıya alabilir; askıdaki hesap giriş yapamaz.
+    suspended: Mapped[bool] = mapped_column(default=False)
+    # Expo push token'ı (yalnız derlenmiş uygulamada); web bildirimi tarayıcıda yerel.
+    push_token: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -63,6 +67,9 @@ class Item(Base):
     embedding = mapped_column(Vector(settings.embed_dim))
     embed_source: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    # İlan süresi: dolunca sahibine sorulur (reminded_at), cevap gelmezse kapanır.
+    active_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     owner: Mapped[User] = relationship()
 
@@ -88,6 +95,11 @@ class Match(Base):
     delivery_proposed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivery_proposed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     delivery_status: Mapped[str | None] = mapped_column(String(24))  # proposed | confirmed | reschedule_requested
+    # Teslim kodu: çift onayda üretilir, yalnız sahibe gösterilir. Bulan kişi buluşmada bu kodu
+    # girince teslim kesinleşir (sahte "teslim ettim" işaretini önler).
+    handover_code: Mapped[str | None] = mapped_column(String(4))
+    handover_attempts: Mapped[int] = mapped_column(default=0)
+    returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     lost_item: Mapped[Item] = relationship(foreign_keys=[lost_item_id])
@@ -104,3 +116,22 @@ class Message(Base):
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Report(Base):
+    """Sohbetteki karşı tarafı şikayet. Yönetici inceler; gerekirse hesabı askıya alır."""
+    __tablename__ = "reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"), index=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reported_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    reason: Mapped[str] = mapped_column(String(20))  # spam | harassment | fake_claim | other
+    note: Mapped[str] = mapped_column(Text, default="")
+    blocked: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | resolved
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    match: Mapped[Match] = relationship()
+    reporter: Mapped[User] = relationship(foreign_keys=[reporter_id])
+    reported: Mapped[User] = relationship(foreign_keys=[reported_id])

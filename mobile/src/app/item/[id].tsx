@@ -78,6 +78,25 @@ export default function ItemDetail() {
     <Screen header={<Header back eyebrow={`${isLost ? 'Kayıp' : 'Bulunan'} · ${ticketNo(item.id)}`} eyebrowColor={accentInk} title={item.title} />}
       refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
       {created ? <Notice tone="success">İlanın kaydedildi. Güncel durum aşağıda görünür.</Notice> : null}
+      {item.needs_answer ? (
+        <Card style={{ gap: 10, borderColor: t.lost }}>
+          <Text style={[st.title, { fontSize: 17 }]}>Hâlâ arıyor musun?</Text>
+          <Text style={st.muted}>İlanın süresi doldu. Uzatırsan 30 gün daha eşleştirmeye devam eder; cevap vermezsen bir hafta sonra kapanır.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button title="Evet, uzat" color={t.found} style={{ flex: 1 }} onPress={async () => {
+              try {
+                setItem(await api.extendItem(itemId));
+                notify('İlan uzatıldı', '30 gün daha aramaya devam ediyor.');
+              } catch (e: any) {
+                notify('Uzatılamadı', e.message);
+              }
+            }} />
+            <Button title="Bulundu / kapat" variant="ghost" color={t.danger} style={{ flex: 1 }} onPress={close} />
+          </View>
+        </Card>
+      ) : item.status === 'open' && item.active_until ? (
+        <Text style={st.note}>İlan {formatDate(item.active_until.slice(0, 10))} tarihine kadar açık.</Text>
+      ) : null}
 
       <Card style={{ gap: 6 }}>
         <Eyebrow>ŞU AN</Eyebrow>

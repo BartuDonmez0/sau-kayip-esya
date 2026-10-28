@@ -152,7 +152,15 @@ def test_photo_upload_details_double_approval_delivery_and_admin_visibility(api_
     assert plan.status_code == 200 and plan.json()["delivery_plan"]["status"] == "proposed"
     confirmed = client.post(f"/matches/{match_id}/delivery-plan/confirm", headers=auth(tokens["finder"]), json={})
     assert confirmed.status_code == 200 and confirmed.json()["delivery_plan"]["status"] == "confirmed"
-    returned = client.post(f"/matches/{match_id}/returned", headers=auth(tokens["owner"]))
+    # Teslim kodu yalnız sahibe görünür; teslimi bulan kişi bu kodla tamamlar.
+    code = client.get(f"/matches/{match_id}", headers=auth(tokens["owner"])).json()["handover_code"]
+    assert re.fullmatch(r"\d{4}", code)
+    assert client.get(f"/matches/{match_id}", headers=auth(tokens["finder"])).json()["handover_code"] is None
+    assert client.post(f"/matches/{match_id}/returned", headers=auth(tokens["owner"]), json={"code": code}).status_code == 403
+    wrong = "0000" if code != "0000" else "1111"
+    bad = client.post(f"/matches/{match_id}/returned", headers=auth(tokens["finder"]), json={"code": wrong})
+    assert bad.status_code == 400 and "deneme" in bad.json()["detail"]
+    returned = client.post(f"/matches/{match_id}/returned", headers=auth(tokens["finder"]), json={"code": code})
     assert returned.status_code == 200 and returned.json()["status"] == "returned"
     assert db.get(Item, lost["id"]).status == "returned"
     assert db.get(Item, found["id"]).status == "returned"

@@ -3,6 +3,7 @@ import { createContext, ReactNode, useContext, useEffect, useState } from 'react
 import { Platform } from 'react-native';
 
 import { api, setToken, User } from './api';
+import { unregisterPush } from './push';
 
 const KEY = 'token';
 
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    await unregisterPush();
     setToken(null);
     await store.del();
     setUser(null);

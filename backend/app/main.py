@@ -21,7 +21,10 @@ async def lifespan(_app: FastAPI):
     if settings.seed_demo:
         from .seed import seed_if_empty
         seed_if_empty(_app)
+    from . import maintenance
+    task = asyncio.create_task(maintenance.loop())
     yield
+    task.cancel()
 
 
 app = FastAPI(title="SAÜ Kayıp Eşya", lifespan=lifespan)

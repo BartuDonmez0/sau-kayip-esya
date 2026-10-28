@@ -1,18 +1,21 @@
-import { router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { Href, router } from 'expo-router';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMessage, wsUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fonts, space } from '@/lib/constants';
+import { registerPush, showWebNotification } from '@/lib/push';
 import { useTheme } from '@/lib/theme';
 
 /** Sunucudan gelen canlı olaylar (backend/app/realtime.py). */
 export type LiveEvent =
   | { type: 'match'; event: string; match_id: number; status: string; title: string; by_me: boolean }
   | { type: 'message'; match_id: number; message: ChatMessage }
-  | { type: 'read'; match_id: number; ids: number[] };
+  | { type: 'read'; match_id: number; ids: number[] }
+  | { type: 'item'; event: 'item.reminder' | 'item.expired'; item_id: number; title: string; match_id?: undefined };
 
 type Listener = (e: LiveEvent) => void;
 
@@ -31,7 +34,16 @@ const EVENT_TEXT: Record<string, string> = {
   'chat.rejected': 'Sohbet kapatıldı',
   'match.approved': 'İki taraf da onayladı, iletişim açıldı',
   'match.returned': 'Eşya teslim edildi',
+  'delivery.proposed': 'Teslim planı önerildi',
+  'delivery.confirmed': 'Teslim planı onaylandı',
+  'delivery.reschedule_requested': 'Yeni teslim saati önerildi',
+  'item.reminder': 'Hâlâ arıyor musun?',
+  'item.expired': 'İlan süresi doldu, kapatıldı',
 };
+
+type Toast = { title: string; body: string; href: Href };
+const chatHref = (id: number): Href => ({ pathname: '/chat/[id]', params: { id: String(id) } });
+const itemHref = (id: number): Href => ({ pathname: '/item/[id]', params: { id: String(id) } });
 
 /**
  * Oturum açıkken tek bir WebSocket tutar, kopunca artan aralıkla yeniden bağlanır.
@@ -40,12 +52,14 @@ const EVENT_TEXT: Record<string, string> = {
 export function LiveProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [connected, setConnected] = useState(false);
-  const [toast, setToast] = useState<{ title: string; body: string; matchId: number } | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
   const listeners = useRef(new Set<Listener>());
   const activeChat = useRef<number | null>(null);
   const [toastY] = useState(() => new Animated.Value(-120));
 
-  const showToast = useCallback((t: { title: string; body: string; matchId: number }) => {
+  const showToast = useCallback((t: Toast) => {
+    // Sekme arka plandaysa tarayıcı bildirimi de çıkar (izin verildiyse).
+    showWebNotification(t.title, t.body, () => router.push(t.href));
     setToast(t);
     Animated.sequence([
       Animated.spring(toastY, { toValue: 0, useNativeDriver: true }),
@@ -78,9 +92,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         }
         listeners.current.forEach((fn) => fn(e));
         if (e.type === 'message' && !e.message.mine && activeChat.current !== e.match_id) {
-          showToast({ title: e.message.sender, body: e.message.body, matchId: e.match_id });
+          showToast({ title: e.message.sender, body: e.message.body, href: chatHref(e.match_id) });
         } else if (e.type === 'match' && !e.by_me && EVENT_TEXT[e.event] && activeChat.current !== e.match_id) {
-          showToast({ title: EVENT_TEXT[e.event], body: e.title, matchId: e.match_id });
+          showToast({ title: EVENT_TEXT[e.event], body: e.title, href: chatHref(e.match_id) });
+        } else if (e.type === 'item') {
+          showToast({ title: EVENT_TEXT[e.event], body: e.title, href: itemHref(e.item_id) });
         }
       };
       ws.onclose = () => {
@@ -98,6 +114,18 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     };
   }, [user, showToast]);
 
+  // Derlenmiş uygulama: push token'ını kaydet; bildirime dokununca ilgili ekrana git.
+  useEffect(() => {
+    if (!user || user.is_admin || Platform.OS === 'web') return;
+    registerPush();
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      const data = r.notification.request.content.data as { match_id?: number; item_id?: number };
+      if (data.match_id) router.push(chatHref(data.match_id));
+      else if (data.item_id) router.push(itemHref(data.item_id));
+    });
+    return () => sub.remove();
+  }, [user]);
+
   const subscribe = useCallback((fn: Listener) => {
     listeners.current.add(fn);
     return () => {
@@ -112,12 +140,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   return (
     <LiveContext.Provider value={{ connected, subscribe, setActiveChat }}>
       {children}
-      {toast ? <Toast y={toastY} {...toast} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: String(toast.matchId) } })} /> : null}
+      {toast ? <ToastView y={toastY} title={toast.title} body={toast.body} onPress={() => router.push(toast.href)} /> : null}
     </LiveContext.Provider>
   );
 }
 
-function Toast({ y, title, body, onPress }: { y: Animated.Value; title: string; body: string; onPress: () => void }) {
+function ToastView({ y, title, body, onPress }: { y: Animated.Value; title: string; body: string; onPress: () => void }) {
   const insets = useSafeAreaInsets();
   const { t } = useTheme();
   return (

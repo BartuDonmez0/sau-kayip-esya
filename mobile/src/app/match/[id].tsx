@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
 import AuthImage from '@/components/AuthImage';
+import { FinderCodeEntry, OwnerCode } from '@/components/Handover';
 import { Button, Card, Eyebrow, Facts, Field, Header, Notice, Redacted, Screen, Sealed, sealText, useStyles } from '@/components/ui';
 import { api, Match } from '@/lib/api';
 import { CATEGORIES, COLORS, fonts, formatDate, STATUS_LABELS, ticketNo } from '@/lib/constants';
@@ -269,9 +270,13 @@ export default function MatchDetail() {
           onPlan={(meeting_place, proposed_at) => act(() => api.proposeDeliveryPlan(matchId, { meeting_place, proposed_at }))}
           onConfirm={(proposed_at) => act(() => api.confirmDeliveryPlan(matchId, proposed_at ? { proposed_at } : {}))} />
       ) : null}
-      {m.status === 'approved' ? (
-        <Button big title={owner ? 'Eşyamı teslim aldım' : 'Eşyayı teslim ettim'} color={t.found} loading={busy}
-          onPress={() => act(() => api.returned(matchId))} />
+      {m.status === 'approved' && owner && m.handover_code ? (
+        <Card style={{ padding: 0, paddingBottom: 12 }}><OwnerCode code={m.handover_code} /></Card>
+      ) : null}
+      {m.status === 'approved' && !owner ? (
+        <Card style={{ padding: 0, paddingBottom: 12 }}>
+          <FinderCodeEntry busy={busy} onSubmit={(code) => act(() => api.returned(matchId, code))} />
+        </Card>
       ) : null}
       {m.status === 'returned' ? <Notice tone="success">Eşya sahibine teslim edildi.</Notice> : null}
       {m.status === 'rejected' ? <Notice tone="warn">Bu eşleşme kapatıldı.</Notice> : null}

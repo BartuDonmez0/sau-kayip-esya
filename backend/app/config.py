@@ -33,6 +33,17 @@ class Settings(BaseSettings):
     # yönetici panelinde "aday" olarak görünür. Kullanıcı hiçbir zaman skor görmez.
     auto_match_score: float = 0.70
     max_items_per_day: int = 10
+    # İlan bu kadar gün açık kalır; sonra sahibine "hâlâ arıyor musun?" sorulur,
+    # cevap gelmezse `listing_grace_days` sonra kapanır.
+    listing_days: int = 30
+    listing_grace_days: int = 7
+    # Bakım döngüsü aralığı (hatırlatma, süresi dolan ilanlar, gece yeniden eşleştirme).
+    maintenance_minutes: int = 60
+    rematch_hours: int = 24
+    # Expo push gönderimi (yalnız cihaz token'ı kaydolmuş kullanıcılara). Boşsa kapalı.
+    expo_push_url: str = "https://exp.host/--/api/v2/push/send"
+    # Teslim kodunda en fazla hatalı deneme.
+    handover_max_attempts: int = 5
     # Yönetici hesabı açılışta yoksa oluşturulur (giriş: "admin").
     admin_password: str = "admin"
 
