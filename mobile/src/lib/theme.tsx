@@ -3,14 +3,14 @@ import * as SystemUI from 'expo-system-ui';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-/** Sakin açık yüzeyler; kayıp turuncu, bulunan yeşil ve yönlendirmeler lacivert. */
+/** Sıcak yüzeyler ve WhatsApp tarzı yeşil sohbet vurguları. */
 const light = {
-  bg: '#F5F6F8',
-  card: '#FFFFFF',
-  ink: '#1C2938',
-  soft: '#566476',
-  rule: '#DCE3EB',
-  placeholder: '#687485',
+  bg: '#F5F1E8',
+  card: '#FFFDF8',
+  ink: '#15130F',
+  soft: '#57514A',
+  rule: '#D3CAB6',
+  placeholder: '#726B60',
   lost: '#C44525',
   lostInk: '#A8381D',
   lostSoft: '#FFF0E9',
@@ -20,29 +20,32 @@ const light = {
   amber: '#9A6A12',
   danger: '#A61B1B',
   yellow: '#F4B400',
-  accent: '#244D79', // aktif sekme, seçili filtre, bağlantı
-  accentSoft: '#E8EFF8',
+  accent: '#167049', // aktif sekme, seçili filtre, bağlantı
+  accentSoft: '#D9ECDF',
   onAccent: '#FFFFFF',
   onSolid: '#FFFFFF',
   seal: '#0E1A2F', // gizli bilgi kutusu
   sealRule: '#4A5878',
   onSeal: '#F3F1EA',
-  tabBg: '#FFFFFF',
-  chatBg: '#EDF1F5', // balonları ayıran sakin sohbet zemini
-  mine: '#D7EEDD', // kendi mesaj balonun
-  ticketBorder: '#DCE3EB',
+  tabBg: '#F5F1E8',
+  chatHeader: '#075E54',
+  chatHeaderInk: '#FFFFFF',
+  chatHeaderSoft: '#D4E8E1',
+  chatBg: '#EDE6D6', // balonları ayıran sakin sohbet zemini
+  mine: '#D9FDD3', // kendi mesaj balonun
+  ticketBorder: '#D3CAB6',
   trackOff: '#CBD1DD',
-  backdrop: '#DCE3EA', // web'de telefon çerçevesinin dışı
+  backdrop: '#1E1B16', // web'de telefon çerçevesinin dışı
 };
 
 export type Palette = typeof light;
 
 const dark: Palette = {
-  bg: '#0C1424',
-  card: '#131D33',
-  ink: '#EEF0F4',
-  soft: '#9AA6BD',
-  rule: '#26324D',
+  bg: '#111B21',
+  card: '#202C33',
+  ink: '#E9EDEF',
+  soft: '#AEBAC1',
+  rule: '#34434B',
   placeholder: '#A1AEC2',
   lost: '#B94726',
   lostInk: '#F08A66',
@@ -53,16 +56,19 @@ const dark: Palette = {
   amber: '#E0A93B',
   danger: '#FF8A8A',
   yellow: '#F4B400',
-  accent: '#A9C8FF',
-  accentSoft: '#213454',
-  onAccent: '#12213A',
+  accent: '#8BD5B0',
+  accentSoft: '#173B30',
+  onAccent: '#112B20',
   onSolid: '#FFFFFF',
   seal: '#1B2A4A',
   sealRule: '#4A5878',
   onSeal: '#F3F1EA',
-  tabBg: '#131D33',
-  chatBg: '#0A1120',
-  mine: '#1D4434',
+  tabBg: '#202C33',
+  chatHeader: '#202C33',
+  chatHeaderInk: '#E9EDEF',
+  chatHeaderSoft: '#AEBAC1',
+  chatBg: '#0B141A',
+  mine: '#005C4B',
   ticketBorder: '#EEF0F4',
   trackOff: '#2A3A5E',
   backdrop: '#05080F',

@@ -201,7 +201,7 @@ export default function ItemForm({ kind }: { kind: Kind }) {
             </Text>
             {upload.private_info_found ? (
               <Text style={{ fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: t.ink }}>
-                Fotoğraftaki {upload.private_info_found} kişisel bilgi gizlendi.
+                Okunan {upload.private_info_found} kişisel bilgi ilan taslağına aktarılmadı.
               </Text>
             ) : null}
             {upload.quality_warnings?.length ? (

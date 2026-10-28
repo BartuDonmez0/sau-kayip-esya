@@ -39,3 +39,6 @@ Gerçek kullanıcı görüşmeleri ve gerçek fotoğraf kalibrasyonu yapılmış
 
 ## Bağımlılık kontrolü
 `npm audit`, mevcut Expo / @expo/cli / zod zincirinde üç yüksek seviyeli bulgu bildiriyor. Önerilen otomatik çözüm Expo 58 projesini 54 sürümüne indirdiğinden uygulanmadı. Desteklenen Expo sürümündeki uyumlu düzeltme ayrıca değerlendirilmelidir.
+
+## Görsel tercih
+Sıcak açık zemin, WhatsApp tarzı yeşil sohbet başlığı ve yeşil/beyaz mesaj balonları korunur. Eşleşme açıklaması mesaj alanını kaplamayan kısa bilgi olarak gösterilir. Kullanıcı, soğuk mavi/gri dashboard görünümünü tercih etmiyor. Görsel ve fiziksel testleri kullanıcı yapar; ajan otomatik sistem kontrolleriyle doğrular.

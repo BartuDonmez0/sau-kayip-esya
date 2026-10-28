@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-
 
 import { HandIcon, LensIcon } from '@/components/icons';
 import ItemCard from '@/components/ItemCard';
-import { Card, Header, Notice, Screen, SectionHead, useStyles } from '@/components/ui';
+import { Header, Notice, Screen, SectionHead, useStyles } from '@/components/ui';
 import { api, Item } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fonts, space, todayStamp } from '@/lib/constants';
@@ -49,15 +49,6 @@ export default function Home() {
         <Ticket kind="found" label="Buldum" subtitle="Buluntu ilanı oluştur" icon={<HandIcon color="#F5F1E8" size={24} />} onPress={() => router.push('/buldum')} />
       </View>
 
-      <SectionHead title="Genel durum" />
-      {items.length > 0 ? (
-        <Card style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 16 }}>
-          <Summary value={items.length} label="Toplam ilan" />
-          <Summary value={items.filter((item) => item.status === 'matched' || item.match_count > 0).length} label="Eşleşme var" />
-          <Summary value={items.filter((item) => item.status === 'returned').length} label="Teslim edildi" />
-        </Card>
-      ) : null}
-
       <SectionHead title="İlan durumları" action="Tümü" onAction={() => router.push('/ilanlarim')} />
 
       {error ? <Notice tone="warn">{error}</Notice> : null}
@@ -82,19 +73,9 @@ function Ticket({ kind, label, subtitle, icon, onPress }: { kind: 'lost' | 'foun
         <Text accessibilityElementsHidden style={{ fontSize: 22, color: '#F5F1E8' }}>→</Text>
       </View>
       <View style={{ gap: 2 }}>
-        <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: fonts.semi, fontSize: 19, letterSpacing: -0.2, color: '#F5F1E8' }}>{label}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: fonts.ticket, fontSize: 22, letterSpacing: -0.2, color: '#F5F1E8' }}>{label}</Text>
         <Text numberOfLines={2} style={{ fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: '#F5F1E8', opacity: 0.9 }}>{subtitle}</Text>
       </View>
     </Pressable>
-  );
-}
-
-function Summary({ value, label }: { value: number; label: string }) {
-  const { t } = useTheme();
-  return (
-    <View style={{ alignItems: 'center', gap: 2, flex: 1 }}>
-      <Text style={{ fontFamily: fonts.bold, fontSize: 21, color: t.ink }}>{value}</Text>
-      <Text style={{ fontFamily: fonts.body, fontSize: 11, color: t.soft, textAlign: 'center' }}>{label}</Text>
-    </View>
   );
 }
