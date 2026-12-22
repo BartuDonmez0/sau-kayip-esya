@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="mobile/assets/icon.png" width="96" alt="SAÜ Kayıp Eşya simgesi" />
+<img src="docs/gorseller/logo.svg" width="104" alt="SAÜ Kayıp Eşya logosu" />
 
 # SAÜ Kayıp Eşya
 
