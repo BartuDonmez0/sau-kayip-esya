@@ -1,15 +1,15 @@
-"""Eşleşme, sohbet isteği ve teslim akışı (hırsızlık önleme).
+"""Eşleşme, sohbet ve teslim akışı (hırsızlık önleme).
 
-    suggested ──istek──► requested ──kabul──► chatting ──bulan onaylar──► approved ──► returned
-         └───────────── ret (her aşamada, approved öncesi) ─────────────► rejected
+    (skor ≥ eşik) chatting ──iki taraf onaylar──► approved ──bulan, sahibin teslim kodunu girer──► returned
+                     └── ret / şikayetle engelle ──► rejected
 
-- Herkese açık ilan listesi yok; eşleşmeyi sistem önerir.
-- İki taraftan biri kısa bir mesajla sohbet isteği gönderir; karşı taraf kabul eder ya da reddeder.
-  Kayıp sahibi istekte eşyanın kendisine ait olduğunu gösteren bir ayrıntı yazar.
-- Sohbet kabulle açılır; o ana kadar taraflar yalnız rolüyle görünür.
-- Teslimi yalnız bulan kişi onaylar; ad, iletişim ve fotoğraf ancak o zaman açılır.
-- Her adım canlı kanaldan (WebSocket) iki tarafa, webhook'tan dış sistemlere bildirilir.
+- Herkese açık ilan listesi yok; eşleşmeyi sistem kurar, kullanıcı skor görmez.
+- Onaya kadar taraflar yalnız rolüyle görünür; ad, iletişim ve fotoğraf çift onaydan sonra açılır.
+- Çift onayda 4 haneli teslim kodu üretilir, yalnız sahibe gösterilir. Bulan kişi buluşmada bu kodu
+  girince teslim kesinleşir: kod yanlışsa ya da hiç buluşulmadıysa "teslim edildi" işaretlenemez.
+- Her adım canlı kanaldan (WebSocket) iki tarafa, push ile kapalı uygulamaya, webhook'tan dış sistemlere gider.
 """
+import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
@@ -18,9 +18,11 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Item, Match, Message, User
+from ..models import Item, Match, Message, Report, User
+from ..notifications import push
 from ..realtime import hub
-from ..schemas import ChatSummary, Contact, CounterpartItem, MatchOut, MessageIn, MessageOut
+from ..schemas import (ChatSummary, Contact, CounterpartItem, DeliveryPlanIn, DeliveryPlanOut,
+                       DeliveryResponseIn, HandoverIn, MatchOut, MessageIn, MessageOut, ReportIn)
 from ..security import current_member, user_id_from_token
 from ..webhooks import emit, match_payload
 
@@ -34,6 +36,13 @@ SHOWN = ("chatting", "approved", "returned")  # kullanıcı yalnız bunları gö
 
 def role_of(m: Match, user_id: int) -> str:
     return "owner" if m.lost_item.owner_id == user_id else "finder"
+
+
+def _reported(db: Session | None, m: Match, user: User) -> bool:
+    if db is None:
+        return False
+    return db.scalar(select(func.count()).select_from(Report).where(
+        Report.match_id == m.id, Report.reporter_id == user.id)) > 0
 
 
 def match_out(m: Match, user: User, db: Session | None = None) -> MatchOut:
@@ -64,6 +73,13 @@ def match_out(m: Match, user: User, db: Session | None = None) -> MatchOut:
         other_ok=m.finder_ok if role == "owner" else m.owner_ok,
         message_count=db.scalar(select(func.count()).select_from(Message).where(Message.match_id == m.id)) if db else 0,
         other_online=hub.online(other.owner_id),
+        delivery_plan=(DeliveryPlanOut(
+            meeting_place=m.delivery_meeting_place, proposed_at=m.delivery_proposed_at,
+            proposed_by=("owner" if m.delivery_proposed_by == m.lost_item.owner_id else "finder"),
+            status=m.delivery_status,
+        ) if m.status in REVEALED and m.delivery_status else None),
+        handover_code=m.handover_code if role == "owner" and m.status == "approved" else None,
+        reported=_reported(db, m, user),
     )
 
 
@@ -75,10 +91,19 @@ def notify(m: Match, event: str, actor_id: int | None = None) -> None:
             "type": "match", "event": event, "match_id": m.id, "status": m.status,
             "title": other.title, "by_me": actor_id == item.owner_id,
         })
+        if actor_id != item.owner_id:
+            push([item.owner_id], event, other.title, {"match_id": m.id})
 
 
 def _get(db: Session, match_id: int, user: User) -> Match:
     m = db.get(Match, match_id)
+    if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id) or m.status not in SHOWN + ("rejected",):
+        raise HTTPException(404, "Eşleşme bulunamadı")
+    return m
+
+
+def _get_for_update(db: Session, match_id: int, user: User) -> Match:
+    m = db.scalar(select(Match).where(Match.id == match_id).with_for_update())
     if m is None or user.id not in (m.lost_item.owner_id, m.found_item.owner_id) or m.status not in SHOWN + ("rejected",):
         raise HTTPException(404, "Eşleşme bulunamadı")
     return m
@@ -126,6 +151,7 @@ def approve(match_id: int, user: User = Depends(current_member), db: Session = D
         notify(m, "match.confirmed", user.id)
         return match_out(m, user, db)
     m.status = "approved"
+    m.handover_code = f"{secrets.randbelow(10_000):04d}"
     m.lost_item.status = m.found_item.status = "matched"
     # Aynı eşya için açık kalan diğer eşleşmeler kapanır.
     for other in db.scalars(select(Match).where(
@@ -138,12 +164,78 @@ def approve(match_id: int, user: User = Depends(current_member), db: Session = D
     return match_out(m, user, db)
 
 
-@router.post("/matches/{match_id}/returned", response_model=MatchOut)
-def returned(match_id: int, user: User = Depends(current_member), db: Session = Depends(get_db)):
-    m = _get(db, match_id, user)
+@router.post("/matches/{match_id}/delivery-plan", response_model=MatchOut)
+def propose_delivery(match_id: int, body: DeliveryPlanIn, user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """Approved match participants can set a private delivery proposal."""
+    m = _get_for_update(db, match_id, user)
     if m.status != "approved":
-        raise HTTPException(409, "Önce teslim onaylanmalı")
+        raise HTTPException(409, "Önce iki taraf da eşleşmeyi onaylamalı")
+    if body.proposed_at.tzinfo is None or body.proposed_at.utcoffset() is None:
+        raise HTTPException(422, "Teslim zamanı saat dilimi içermeli")
+    if body.proposed_at <= datetime.now(timezone.utc):
+        raise HTTPException(422, "Teslim zamanı gelecekte olmalı")
+    expired = m.delivery_proposed_at is not None and m.delivery_proposed_at <= datetime.now(timezone.utc)
+    if m.delivery_status is None or m.delivery_status == "confirmed" or expired:
+        pass
+    elif m.delivery_status == "reschedule_requested" and m.delivery_proposed_by != user.id:
+        raise HTTPException(409, "Teslim saatini eşleşme sahibi onaylamalı")
+    else:
+        raise HTTPException(409, "Teslim planı zaten bekliyor veya onaylandı")
+    m.delivery_meeting_place = body.meeting_place.strip()
+    if not m.delivery_meeting_place:
+        raise HTTPException(422, "Buluşma yeri gerekli")
+    m.delivery_proposed_at = body.proposed_at
+    m.delivery_proposed_by = user.id
+    m.delivery_status = "proposed"
+    db.commit()
+    notify(m, "delivery.proposed", user.id)
+    return match_out(m, user, db)
+
+
+@router.post("/matches/{match_id}/delivery-plan/confirm", response_model=MatchOut)
+def respond_delivery(match_id: int, body: DeliveryResponseIn, user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """Counterpart confirms proposal or requests a new time; revised time awaits proposer confirmation."""
+    m = _get_for_update(db, match_id, user)
+    if m.status != "approved" or m.delivery_status not in ("proposed", "reschedule_requested"):
+        raise HTTPException(409, "Bekleyen teslim planı yok")
+    if m.delivery_proposed_by == user.id:
+        raise HTTPException(403, "Planı yalnız karşı taraf yanıtlayabilir")
+    if body.proposed_at is None:
+        if m.delivery_proposed_at is None or m.delivery_proposed_at <= datetime.now(timezone.utc):
+            raise HTTPException(409, "Teslim planının süresi geçti; yeni plan önerilmeli")
+        m.delivery_status = "confirmed"
+        event = "delivery.confirmed"
+    else:
+        if body.proposed_at.tzinfo is None or body.proposed_at.utcoffset() is None:
+            raise HTTPException(422, "Teslim zamanı saat dilimi içermeli")
+        if body.proposed_at <= datetime.now(timezone.utc):
+            raise HTTPException(422, "Teslim zamanı gelecekte olmalı")
+        m.delivery_proposed_at = body.proposed_at
+        m.delivery_proposed_by = user.id
+        m.delivery_status = "reschedule_requested"
+        event = "delivery.reschedule_requested"
+    db.commit()
+    notify(m, event, user.id)
+    return match_out(m, user, db)
+
+
+@router.post("/matches/{match_id}/returned", response_model=MatchOut)
+def returned(match_id: int, body: HandoverIn, user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """Teslimi bulan kişi, buluşmada sahibin söylediği 4 haneli kodla tamamlar."""
+    m = _get_for_update(db, match_id, user)
+    if m.status != "approved":
+        raise HTTPException(409, "Önce iki taraf da eşleşmeyi onaylamalı")
+    if role_of(m, user.id) != "finder":
+        raise HTTPException(403, "Teslimi bulan kişi, senin teslim kodunla tamamlar")
+    if m.handover_attempts >= settings.handover_max_attempts:
+        raise HTTPException(429, "Çok fazla hatalı kod. Yönetimle iletişime geç.")
+    if not secrets.compare_digest(body.code, m.handover_code or ""):
+        m.handover_attempts += 1
+        db.commit()
+        left = settings.handover_max_attempts - m.handover_attempts
+        raise HTTPException(400, f"Kod yanlış. {left} deneme hakkın kaldı." if left else "Kod yanlış. Deneme hakkın bitti.")
     m.status = "returned"
+    m.returned_at = datetime.now(timezone.utc)
     m.lost_item.status = m.found_item.status = "returned"
     db.commit()
     notify(m, "match.returned", user.id)
@@ -217,10 +309,38 @@ def send_message(match_id: int, body: MessageIn, user: User = Depends(current_me
     db.add(msg)
     db.commit()
     emit("message.created", {**match_payload(m), "message_id": msg.id, "from": role_of(m, user.id)})
+    # Uygulaması kapalı olan alıcıya push; metin push'a konmaz (gizlilik).
+    other_item = m.found_item if role_of(m, user.id) == "owner" else m.lost_item
+    mine_item = m.lost_item if other_item is m.found_item else m.found_item
+    if not hub.online(other_item.owner_id):
+        push([other_item.owner_id], "message.created", mine_item.title, {"match_id": m.id})
     for uid in (m.lost_item.owner_id, m.found_item.owner_id):
         hub.publish(uid, {"type": "message", "match_id": m.id,
                           "message": _message_out(m, msg, uid).model_dump(mode="json")})
     return _message_out(m, msg, user.id)
+
+
+@router.post("/matches/{match_id}/report", response_model=MatchOut)
+def report(match_id: int, body: ReportIn, user: User = Depends(current_member), db: Session = Depends(get_db)):
+    """Karşı tarafı şikayet et; `block` ise sohbet de kapanır (ilan aramaya devam eder)."""
+    m = _get(db, match_id, user)
+    other_id = m.found_item.owner_id if role_of(m, user.id) == "owner" else m.lost_item.owner_id
+    if db.scalar(select(func.count()).select_from(Report).where(
+            Report.match_id == m.id, Report.reporter_id == user.id)):
+        raise HTTPException(409, "Bu sohbet için zaten şikayette bulundun")
+    db.add(Report(match_id=m.id, reporter_id=user.id, reported_id=other_id, reason=body.reason,
+                  note=body.note.strip(), blocked=body.block))
+    blocked = body.block and m.status in CHAT_OPEN
+    if blocked:
+        m.status = "rejected"
+        for it in (m.lost_item, m.found_item):
+            if it.status == "matched":
+                it.status = "open"
+    db.commit()
+    emit("report.created", {"match_id": m.id, "reason": body.reason, "blocked": blocked})
+    if blocked:
+        notify(m, "chat.rejected", user.id)
+    return match_out(m, user, db)
 
 
 @router.websocket("/ws")

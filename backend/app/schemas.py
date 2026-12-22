@@ -45,6 +45,7 @@ class UploadOut(BaseModel):
     suggestion: Suggestion
     private_info_found: int  # fotoğrafta okunup gizlenen kişisel bilgi sayısı
     source: str
+    quality_warnings: list[str] = Field(default_factory=list)
 
 
 class ItemIn(BaseModel):
@@ -76,6 +77,8 @@ class ItemOut(BaseModel):
     has_photo: bool
     secret_details: str
     match_count: int = 0
+    active_until: datetime | None = None
+    needs_answer: bool = False  # süre doldu, "hâlâ arıyor musun?" cevabı bekleniyor
 
 
 class Contact(BaseModel):
@@ -97,6 +100,22 @@ class CounterpartItem(BaseModel):
     secret_details: str | None = None  # yalnız bulan kişi, eşleşme kurulunca görür
 
 
+class DeliveryPlanOut(BaseModel):
+    meeting_place: str
+    proposed_at: datetime
+    proposed_by: Literal["owner", "finder"]
+    status: Literal["proposed", "confirmed", "reschedule_requested"]
+
+
+class DeliveryPlanIn(BaseModel):
+    meeting_place: str = Field(min_length=1, max_length=120)
+    proposed_at: datetime
+
+
+class DeliveryResponseIn(BaseModel):
+    proposed_at: datetime | None = None
+
+
 class MatchOut(BaseModel):
     id: int
     """Kullanıcıya giden eşleşme. Skor yok: eşleştirmeyi sistem arkada yapar."""
@@ -110,6 +129,9 @@ class MatchOut(BaseModel):
     my_ok: bool = False     # ben eşleşmeyi onayladım
     other_ok: bool = False  # karşı taraf onayladı
     other_online: bool = False
+    delivery_plan: DeliveryPlanOut | None = None
+    handover_code: str | None = None  # yalnız sahibe, approved iken: buluşmada bulana söyler
+    reported: bool = False            # bu eşleşmede karşı tarafı şikayet ettim
 
 
 class ChatSummary(BaseModel):
@@ -152,6 +174,7 @@ class AdminStats(BaseModel):
     matches: dict[str, int]
     messages: int
     auto_match_percent: int
+    reports_open: int = 0
 
 
 class AdminUser(BaseModel):
@@ -162,6 +185,8 @@ class AdminUser(BaseModel):
     created_at: datetime
     lost: int
     found: int
+    suspended: bool = False
+    reports: int = 0  # hakkındaki açık şikayet sayısı
 
 
 class AdminItem(BaseModel):
@@ -197,6 +222,7 @@ class AdminMatch(BaseModel):
     message_count: int
     created_at: datetime
     last_message_at: datetime | None
+    visual_meta: dict | None = None
 
 
 class AdminMessage(BaseModel):
@@ -206,3 +232,38 @@ class AdminMessage(BaseModel):
     body: str
     created_at: datetime
     read: bool
+
+
+
+class PushTokenIn(BaseModel):
+    token: str | None = Field(default=None, max_length=200)
+
+
+class HandoverIn(BaseModel):
+    code: str = Field(pattern=r"^\d{4}$")
+
+
+class ReportIn(BaseModel):
+    reason: Literal["spam", "harassment", "fake_claim", "other"]
+    note: str = Field(default="", max_length=500)
+    block: bool = False  # şikayetle birlikte sohbeti kapat
+
+
+class AdminReport(BaseModel):
+    id: int
+    match_id: int
+    match_title: str
+    reporter_id: int
+    reporter_name: str
+    reported_id: int
+    reported_name: str
+    reported_suspended: bool
+    reason: str
+    note: str
+    blocked: bool
+    status: str
+    created_at: datetime
+
+
+class SuspendIn(BaseModel):
+    suspended: bool

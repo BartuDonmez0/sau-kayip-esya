@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="SAÜ Kayıp Eşya">
+  <rect width="120" height="120" rx="28" fill="#F3EFE6"/>
+  <path d="M62 14 C 70 20, 66 28, 72 32" fill="none" stroke="#C0533A" stroke-width="2.5" stroke-dasharray="3 4" stroke-linecap="round"/>
+  <g transform="rotate(14 60 66)">
+    <path d="M40 40 L60 28 L80 40 L80 96 Q80 100 76 100 L44 100 Q40 100 40 96 Z" fill="#C0533A"/>
+    <circle cx="60" cy="42" r="5" fill="#F3EFE6"/>
+    <rect x="48" y="58" width="24" height="3.5" rx="1.75" fill="#F3EFE6" opacity="0.9"/>
+    <rect x="48" y="67" width="17" height="3.5" rx="1.75" fill="#F3EFE6" opacity="0.9"/>
+    <rect x="48" y="80" width="24" height="8" rx="2" fill="#1F1A17"/>
+  </g>
+  <circle cx="88" cy="88" r="13" fill="#2E6B4E"/>
+  <path d="M82 88 L86.5 92.5 L95 84" fill="none" stroke="#F3EFE6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

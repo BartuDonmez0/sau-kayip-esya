@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..db import get_db
 from ..models import User
-from ..schemas import LoginIn, RegisterIn, TokenOut, UserOut
+from ..schemas import LoginIn, PushTokenIn, RegisterIn, TokenOut, UserOut
 from ..security import create_token, current_user, hash_password, login_limiter, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -43,6 +43,8 @@ def authenticate(db: Session, email: str, password: str) -> User:
     if user is None or not verify_password(password, user.password_hash):
         login_limiter.fail(email)
         raise HTTPException(401, "E-posta veya şifre hatalı")
+    if user.suspended:
+        raise HTTPException(403, "Hesabın askıya alındı. Yönetimle iletişime geç.")
     login_limiter.reset(email)
     return user
 
@@ -63,3 +65,10 @@ def token(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
     return user_out(user)
+
+
+@router.post("/push-token", status_code=204)
+def push_token(body: PushTokenIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Derlenmiş uygulama Expo push token'ını kaydeder; çıkışta `null` ile silinir."""
+    user.push_token = body.token
+    db.commit()

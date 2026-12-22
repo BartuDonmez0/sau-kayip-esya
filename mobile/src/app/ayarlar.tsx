@@ -5,6 +5,7 @@ import { Eyebrow, Header, Row, Rows, Screen, Toggle, useStyles } from '@/compone
 import { useAuth } from '@/lib/auth';
 import { fonts, space } from '@/lib/constants';
 import { confirmAction, notify } from '@/lib/notify';
+import { enableNotifications } from '@/lib/push';
 import { useTheme } from '@/lib/theme';
 
 const PRIVACY = 'Herkese açık ilan listesi yok: yalnız kendi ilanlarını ve sistemin önerdiği eşleşmeleri görürsün. '
@@ -42,7 +43,14 @@ export default function Settings() {
       <View style={{ gap: space.sm }}>
         <Eyebrow>Tercihler</Eyebrow>
         <Rows>
-          <Row label="Bildirimler" onPress={() => setNotify(!notifyOn)} right={<Toggle on={notifyOn} />} />
+          <Row label="Bildirimler" onPress={async () => {
+            const next = !notifyOn;
+            setNotify(next);
+            // Açılırken cihaz/tarayıcı izni istenir; reddedilirse uygulama içi bant ve rozet yine çalışır.
+            if (next && !(await enableNotifications())) {
+              notify('Bildirim izni verilmedi', 'Uygulama açıkken üstte bildirim bandı ve rozet görünmeye devam eder.');
+            }
+          }} right={<Toggle on={notifyOn} />} />
           <Row label="Dil" right={chev('Türkçe')} />
           <Row label="Koyu tema" onPress={() => setDark(!dark)} right={<Toggle on={dark} />} last />
         </Rows>

@@ -36,6 +36,23 @@ def init_db() -> None:
         conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false"))
         conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS owner_ok boolean NOT NULL DEFAULT false"))
         conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS finder_ok boolean NOT NULL DEFAULT false"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_meeting_place varchar(120)"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_proposed_at timestamptz"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_proposed_by integer REFERENCES users(id)"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS delivery_status varchar(24)"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS handover_code varchar(4)"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS handover_attempts integer NOT NULL DEFAULT 0"))
+        conn.execute(text("ALTER TABLE matches ADD COLUMN IF NOT EXISTS returned_at timestamptz"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended boolean NOT NULL DEFAULT false"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS push_token varchar(200)"))
+        conn.execute(text("ALTER TABLE items ADD COLUMN IF NOT EXISTS active_until timestamptz"))
+        conn.execute(text("ALTER TABLE items ADD COLUMN IF NOT EXISTS reminded_at timestamptz"))
+        # Süre alanı olmayan eski ilanlar oluşturulduğu günden itibaren sayılır.
+        conn.execute(text("UPDATE items SET active_until = created_at + make_interval(days => :d) WHERE active_until IS NULL"),
+                     {"d": settings.listing_days})
+        # Teslim kodundan önce onaylanmış eşleşmelere kod verilir.
+        conn.execute(text("UPDATE matches SET handover_code = lpad((floor(random() * 10000))::int::text, 4, '0') "
+                          "WHERE status = 'approved' AND handover_code IS NULL"))
         # Tek taraflı onay döneminden kalan approved eşleşmeler iki taraflı sayılır.
         conn.execute(text("UPDATE matches SET owner_ok = true, finder_ok = true WHERE status IN ('approved', 'returned')"))
         # Elle istek/kabul akışından otomatik eşleşmeye geçiş: eşiği geçen açık adaylar sohbete döner.

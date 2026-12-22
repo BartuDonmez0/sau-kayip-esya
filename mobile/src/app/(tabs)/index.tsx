@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { ReactNode, useCallback, useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { HandIcon, LensIcon } from '@/components/icons';
 import ItemCard from '@/components/ItemCard';
@@ -33,37 +33,49 @@ export default function Home() {
     load();
   }, [load]));
 
-  // Ana sayfada yalnız süren eşleşmeler; tam liste "İlanlarım"da.
-  const withMatches = items.filter((i) => i.match_count > 0 && i.status !== 'closed' && i.status !== 'returned').slice(0, 3);
+  // Ana sayfada son ilanların gerçek durumu; tam liste "İlanlarım"da.
+  const recentItems = items.slice(0, 3);
 
   return (
     <Screen header={<Header eyebrow={todayStamp()} title={`Merhaba, ${user?.full_name.split(' ')[0] ?? ''}`} gear />}
       refresh={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <Ticket kind="lost" label="Kaybettim" icon={<LensIcon color="#F5F1E8" size={28} />} onPress={() => router.push('/kaybettim')} />
-        <Ticket kind="found" label="Buldum" icon={<HandIcon color="#F5F1E8" size={28} />} onPress={() => router.push('/buldum')} />
+      <View style={{ gap: space.xs, paddingBottom: 2 }}>
+        <Text style={[st.title, { fontSize: 22 }]}>Bir eşyayı mı arıyorsun?</Text>
+        <Text style={st.muted}>Bildir, eşleşme olursa birlikte bulalım.</Text>
       </View>
 
-      <SectionHead title="Son eşleşmeler" action="Tümü" onAction={() => router.push('/ilanlarim')} />
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <Ticket kind="lost" label="Kaybettim" subtitle="Kayıp ilanı oluştur" icon={<LensIcon color="#F5F1E8" size={24} />} onPress={() => router.push('/kaybettim')} />
+        <Ticket kind="found" label="Buldum" subtitle="Buluntu ilanı oluştur" icon={<HandIcon color="#F5F1E8" size={24} />} onPress={() => router.push('/buldum')} />
+      </View>
+
+      <SectionHead title="İlan durumları" action="Tümü" onAction={() => router.push('/ilanlarim')} />
 
       {error ? <Notice tone="warn">{error}</Notice> : null}
-      {withMatches.length === 0 && !loading ? <Text style={st.muted}>Henüz eşleşme yok.</Text> : null}
-      {withMatches.map((it) => <ItemCard key={it.id} item={it} />)}
+      {loading && items.length === 0 ? <ActivityIndicator accessibilityLabel="İlanlar yükleniyor" color={st.link.color} /> : null}
+      {recentItems.length === 0 && !loading && !error ? <Text style={st.muted}>Henüz ilan yok. Kaybettiğin ya da bulduğun eşyayı bildirerek başlayabilirsin.</Text> : null}
+      {recentItems.map((it) => <ItemCard key={it.id} item={it} />)}
     </Screen>
   );
 }
 
 /** Ana sayfadaki iki büyük kutu: Kaybettim / Buldum. */
-function Ticket({ kind, label, icon, onPress }: { kind: 'lost' | 'found'; label: string; icon: ReactNode; onPress: () => void }) {
+function Ticket({ kind, label, subtitle, icon, onPress }: { kind: 'lost' | 'found'; label: string; subtitle: string; icon: ReactNode; onPress: () => void }) {
   const { t } = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button"
       style={({ pressed }) => ({
-        flex: 1, minWidth: 0, height: 150, borderWidth: 1.5, borderColor: t.ticketBorder, borderRadius: 22, padding: 14,
+        flex: 1, minWidth: 0, minHeight: 142, borderWidth: 1, borderColor: kind === 'lost' ? t.lostInk : t.foundInk, borderRadius: 18, padding: 14,
         backgroundColor: kind === 'lost' ? t.lost : t.found, justifyContent: 'space-between', opacity: pressed ? 0.85 : 1,
       })}>
-      {icon}
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: fonts.ticket, fontSize: 22, letterSpacing: -0.3, color: '#F5F1E8' }}>{label}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        {icon}
+        <Text accessibilityElementsHidden style={{ fontSize: 22, color: '#F5F1E8' }}>→</Text>
+      </View>
+      <View style={{ gap: 2 }}>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={{ fontFamily: fonts.ticket, fontSize: 22, letterSpacing: -0.2, color: '#F5F1E8' }}>{label}</Text>
+        <Text numberOfLines={2} style={{ fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: '#F5F1E8', opacity: 0.9 }}>{subtitle}</Text>
+      </View>
     </Pressable>
   );
 }

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Children, ReactNode, useEffect, useMemo, useRef } from 'react';
+import { Children, ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle,
 } from 'react-native';
@@ -67,25 +67,25 @@ export function Header({ title, eyebrow, eyebrowColor, back, gear }: {
   const st = useStyles();
   const { fs } = useLayout();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, paddingTop: 10, paddingBottom: 14 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, paddingTop: 14, paddingBottom: 20 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
         {back ? (
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={8} accessibilityLabel="Geri"
-            style={{ width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Geri"
+            style={{ width: TOUCH, height: TOUCH, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }}>
             <BackIcon color={t.ink} />
           </Pressable>
         ) : null}
         <View style={{ gap: 6, flex: 1, minWidth: 0 }}>
           {eyebrow ? <Text style={[st.eyebrow, eyebrowColor ? { color: eyebrowColor } : null]}>{caps(eyebrow)}</Text> : null}
-          <Text numberOfLines={1} adjustsFontSizeToFit
+          <Text numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header"
             style={{ fontFamily: fonts.semi, fontSize: fs(26), lineHeight: Math.round(fs(26) * 1.1), letterSpacing: -0.3, color: t.ink }}>
             {title}
           </Text>
         </View>
       </View>
       {gear ? (
-        <Pressable onPress={() => router.push('/ayarlar')} accessibilityLabel="Ayarlar"
-          style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: t.rule,
+        <Pressable onPress={() => router.push('/ayarlar')} accessibilityRole="button" accessibilityLabel="Ayarlar"
+          style={({ pressed }) => ({ width: TOUCH, height: TOUCH, borderRadius: 16, borderWidth: 1, borderColor: t.rule,
             alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
           <GearIcon color={t.ink} />
         </Pressable>
@@ -115,9 +115,9 @@ export function SectionHead({ title, action, onAction }: { title: string; action
   const { t } = useTheme();
   const st = useStyles();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 6 }}>
-      <Text style={{ fontFamily: fonts.semi, fontSize: 20, letterSpacing: -0.3, color: t.ink }}>{title}</Text>
-      {action ? <Pressable onPress={onAction} hitSlop={12}><Text style={st.link}>{action}</Text></Pressable> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10 }}>
+      <Text style={{ fontFamily: fonts.semi, fontSize: 19, letterSpacing: -0.3, flexShrink: 1, color: t.ink }}>{title}</Text>
+      {action ? <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} style={{ minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: 4 }}><Text style={st.link}>{action}</Text></Pressable> : null}
     </View>
   );
 }
@@ -139,19 +139,19 @@ export function Button({ title, onPress, variant = 'solid', color, textColor, lo
   const { t } = useTheme();
   const solid = variant === 'solid';
   const c = color ?? t.accent;
-  const fg = textColor ?? (solid ? (color ? '#FFFFFF' : t.onAccent) : c);
+  const fg = textColor ?? (solid ? (c === t.accent ? t.onAccent : t.onSolid) : c);
   return (
-    <Pressable onPress={onPress} disabled={disabled || loading}
+    <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button" accessibilityState={{ disabled: !!disabled || !!loading, busy: !!loading }} accessibilityLabel={title}
       style={({ pressed }) => [
         {
-          minHeight: big ? TOUCH + 4 : TOUCH, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16,
+          minHeight: big ? TOUCH + 8 : TOUCH, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 12,
           opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
         },
-        solid ? { backgroundColor: c } : { borderWidth: 1.5, borderColor: c },
+        solid ? { backgroundColor: c } : { borderWidth: 1, borderColor: c, backgroundColor: t.card },
         style,
       ]}>
       {loading ? <ActivityIndicator color={fg} /> : (
-        <Text style={{ fontFamily: big ? fonts.bold : fonts.semi, fontSize: big ? 16 : 15, color: fg }}>{title}</Text>
+        <Text style={{ fontFamily: big ? fonts.bold : fonts.semi, fontSize: big ? 16 : 15, lineHeight: 21, textAlign: 'center', color: fg }}>{title}</Text>
       )}
     </Pressable>
   );
@@ -160,13 +160,16 @@ export function Button({ title, onPress, variant = 'solid', color, textColor, lo
 export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
   const { t } = useTheme();
   const st = useStyles();
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={st.eyebrow}>{caps(label)}</Text>
-      <TextInput placeholderTextColor={t.placeholder} {...props}
+    <View style={{ gap: 8 }}>
+      <Text style={{ fontFamily: fonts.semi, fontSize: 13, color: t.ink }}>{label}</Text>
+      <TextInput placeholderTextColor={t.placeholder} {...props} accessibilityLabel={props.accessibilityLabel ?? label}
+        onFocus={(event) => { setFocused(true); props.onFocus?.(event); }}
+        onBlur={(event) => { setFocused(false); props.onBlur?.(event); }}
         style={[{
-          borderWidth: 1, borderColor: t.rule, borderRadius: 12, backgroundColor: t.card, color: t.ink,
-          fontFamily: fonts.medium, fontSize: 15, paddingHorizontal: 14, minHeight: TOUCH,
+          borderWidth: 1, borderColor: focused ? t.accent : t.rule, borderRadius: 14, backgroundColor: t.card, color: t.ink,
+          fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: 14, paddingVertical: 12, minHeight: TOUCH + 4,
         }, props.multiline && { minHeight: 76, paddingVertical: 12, textAlignVertical: 'top' }, props.style]} />
       {hint ? <Text style={st.note}>{hint}</Text> : null}
     </View>
@@ -182,16 +185,16 @@ export function Chips({ options, value, onChange, color, activeText }: {
 }) {
   const { t } = useTheme();
   const c = color ?? t.accent;
-  const on = activeText ?? (color ? '#FFFFFF' : t.onAccent);
+  const on = activeText ?? (c === t.accent ? t.onAccent : t.onSolid);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
       {options.map((o) => {
         const active = o.key === value;
         return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)}
+          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="radio" accessibilityState={{ checked: active }} accessibilityLabel={o.label}
             style={{
-              flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 40, borderRadius: 20,
-              borderWidth: 1, borderColor: active ? c : t.rule, backgroundColor: active ? c : 'transparent',
+              flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: TOUCH, borderRadius: 14,
+              borderWidth: 1, borderColor: active ? c : t.rule, backgroundColor: active ? c : t.card,
             }}>
             {o.swatch ? <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: t.rule, backgroundColor: o.swatch }} /> : null}
             <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: active ? on : t.ink }}>{o.label}</Text>
@@ -207,8 +210,8 @@ export function Step({ n, title, children }: { n: string; title: string; childre
   const { t } = useTheme();
   return (
     <View style={{ gap: space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, borderTopWidth: 1, borderColor: t.rule, paddingTop: 14 }}>
-        <Text style={{ fontFamily: fonts.semi, fontSize: 12, color: t.soft }}>{n}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 6 }}>
+        <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: fonts.bold, fontSize: 12, color: t.accent }}>{n}</Text></View>
         <Text style={{ fontFamily: fonts.semi, fontSize: 19, color: t.ink }}>{title}</Text>
       </View>
       {children}
@@ -219,9 +222,9 @@ export function Step({ n, title, children }: { n: string; title: string; childre
 /** Düz kart: beyaz yüzey, 1 px çerçeve, gölgesiz. */
 export function Card({ children, style, onPress }: { children: ReactNode; style?: ViewStyle; onPress?: () => void }) {
   const { t } = useTheme();
-  const base: ViewStyle = { backgroundColor: t.card, borderWidth: 1, borderColor: t.rule, borderRadius: 12, padding: 14, gap: space.xs };
+  const base: ViewStyle = { backgroundColor: t.card, borderWidth: 1, borderColor: t.rule, borderRadius: 18, padding: 16, gap: space.xs };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
-  return <Pressable onPress={onPress} style={({ pressed }) => [base, style, pressed && { opacity: 0.75 }]}>{children}</Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [base, style, pressed && { opacity: 0.85 }]}>{children}</Pressable>;
 }
 
 /** Eşleşme yüzdesi: ince halka. */
@@ -288,7 +291,7 @@ export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?
 
 /** Fotoğraf analiz edilirken üzerinde gezen tarama çizgisi. */
 export function ScanLine({ height, color }: { height: number; color: string }) {
-  const y = useRef(new Animated.Value(0)).current;
+  const [y] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(y, { toValue: height - 3, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),

@@ -88,7 +88,8 @@ Belgeler: `docs/kurulum.md` (kurulum, telefon erişimi, sorun giderme), `docs/mi
 Eşleştirme yalnız yeni ilan eklenince çalışır. Ağırlık değişirse eski eşleşmeler kendiliğinden yeniden puanlanmaz (tek seferlik betikle `score_pair` çalıştırılır).
 
 ## Eşleşme durumu
-`chatting` → (iki taraf da `POST /matches/{id}/approve`: `owner_ok` + `finder_ok`) → `approved` → (`returned`) → `returned`.
+`chatting` → (iki taraf da `POST /matches/{id}/approve`: `owner_ok` + `finder_ok`) → `approved` → (bulan kişi sahibin **teslim kodunu** girer: `POST /matches/{id}/returned {code}`) → `returned`.
+Çift onayda 4 haneli `handover_code` üretilir, yalnız sahibe gösterilir; 5 hatalı denemede kilitlenir. Sahip "teslim aldım" işaretleyemez.
 `chatting` → `reject` ("Benim değil") → `rejected`. Tek onayda durum `chatting` kalır, `match.confirmed` olayı gider.
 `requested_by` / `claim_message` alanları eski istek/kabul akışından kalma, kullanılmıyor.
 
@@ -179,11 +180,24 @@ Bir işi bitmiş saymadan önce: `npx tsc --noEmit`, `pytest`, `docker compose u
 
 ## Sıradaki işler
 1. Gerçek telefonda Expo Go denemesi (kamera, konum izni, fotoğraf yükleme, güvenli alanlar).
-2. DeepSeek anahtarıyla gerçek fotoğraflarda öneri kalitesi.
-3. Push bildirimi (uygulama kapalıyken; Expo Notifications).
-4. Alembic göçleri; eski eşleşmeleri yeniden puanlama işi.
+2. DeepSeek anahtarıyla gerçek fotoğraflarda öneri kalitesi; görsel benzerliği gerçek kampüs fotoğraflarıyla kalibre etmek.
+3. Uygulama kapalıyken push için EAS projesi + geliştirme derlemesi (`eas init`, `eas build --profile development`). Kod hazır, Expo Go uzaktan push desteklemiyor.
+4. Alembic göçleri.
 5. E-posta doğrulama, kampüs haritasından yer seçimi, fotoğrafta kişisel bilgiyi bulanıklaştırma.
-6. Webhook yeniden deneme; giriş sınırını Redis'e taşıma.
-7. Çift onay ve otomatik eşleşme için backend testleri (şu an yalnız eşleştirme ve webhook testleri var).
+6. Webhook yeniden deneme; giriş sınırını ve canlı kanalı Redis'e taşıma (çok süreç için).
 
 Denenmemiş: gerçek telefonda Expo Go, gerçek DeepSeek anahtarı, `scripts/kurulum.ps1` (Windows), Linux'ta IP algılama.
+
+## 28 Ekim 2026 · Kullanıcı yolculuğu geliştirmesi
+Yeni akış ve API ayrıntıları `docs/kullanici-yolculugu.md` dosyasında. Fotoğraf için yerel CLIP kategori önerisi, kalite uyarıları, gizli ayrıntıyı düzenleme, çift onay sonrası teslim planı ve içerik toplamayan yönetici ölçümleri eklendi. Görsel benzerlik yalnız deneysel yönetici ölçümüdür; eşleştirme skoruna katılmaz. Kullanıcının güncel talebi: yalnız sistemsel/otomatik test yap; görsel ve fiziksel testleri kullanıcı yapacak.
+
+## 28 Ekim 2026 · Güven ve bakım özellikleri
+- **Teslim kodu** (`handover_code`): çift onayda üretilir, sohbetin altında yalnız sahibe görünür. Bulan kişi buluşmada kodu girer (`FinderCodeEntry`), teslim kesinleşir. 5 hatalı denemede 429. Sahte "teslim ettim" işaretini önler.
+- **Şikayet / engelle**: sohbet başlığındaki ⋮ → `ReportSheet` (sebep, not, "sohbeti de kapat"). `POST /matches/{id}/report`; engellenirse eşleşme `rejected`, ilanlar `open`'a döner. Yönetici **Şikayetler** sekmesinde sohbeti okur, çözüldü işaretler, hesabı **askıya alır** (`users.suspended`: giriş ve tüm uçlar 403).
+- **Bildirimler**: web'de sekme arka plandayken tarayıcı bildirimi (Ayarlar → Bildirimler açılınca izin istenir). Derlenmiş iOS/Android'de Expo push token'ı `POST /auth/push-token` ile kaydedilir; sunucu `notifications.push()` ile gönderir. Push metninde mesaj içeriği, gizli bilgi, iletişim yok. Expo Go (SDK 53+) uzaktan push desteklemez: EAS geliştirme derlemesi gerekir.
+- **İlan süresi**: ilan 30 gün açık (`LISTING_DAYS`). Süre dolunca sahibine bir kez "Hâlâ arıyor musun?" (canlı + push, ilan ekranında kart); 7 gün cevapsız kalırsa kapanır. `POST /items/{id}/extend` süreyi yeniler ve ilanı yeniden eşleştirir.
+- **Bakım döngüsü** (`app/maintenance.py`, API içinde saatlik): süre hatırlatma/kapatma + günde bir açık kayıp ilanları yeniden eşleştirme.
+- **Testler**: `tests/test_safety.py` (teslim kodu kilidi, şikayet + askı, süre dolumu, push gizliliği). Toplam 43 test.
+- **Bağımlılık**: `npm audit` kalan 3 yüksek bulgu Expo CLI içindeki `zod@3` (yalnız derleme aracı, kullanıcıya giden kodda yok); düzeltme Expo'yu düşürdüğü için bekletiliyor.
+- **Kilit dosyası**: `mobile/package-lock.json` Linux için de tam olmalı (Docker `npm ci`). Mac'te `npm install` sonrası `@emnapi/*` girdileri düşebilir; paket ekledikten sonra şu komutla Linux'ta yeniden üret:
+  `docker run --rm -v "$PWD/package.json:/app/package.json" -v "$PWD/package-lock.json:/app/package-lock.json" -w /app node:22-alpine npm install --package-lock-only`

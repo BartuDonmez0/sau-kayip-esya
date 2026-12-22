@@ -1,9 +1,11 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackIcon, HandIcon, LensIcon, SealIcon } from '@/components/icons';
+import { FinderCodeEntry, OwnerCode } from '@/components/Handover';
+import ReportSheet from '@/components/ReportSheet';
 import { caps } from '@/components/ui';
 import { api, ChatMessage, Match } from '@/lib/api';
 import { CATEGORIES, fonts, space } from '@/lib/constants';
@@ -44,6 +46,7 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const loadMatch = useCallback(() => api.match(matchId).then(setM).catch((e) => notify('Yüklenemedi', e.message)), [matchId]);
@@ -109,11 +112,11 @@ export default function ChatScreen() {
       <Stack.Screen options={{ headerShown: false }} />
 
       {/* Üst çubuk: karşı taraf, çevrimiçi durumu, eşleşen ilan */}
-      <View style={{ backgroundColor: t.card, borderBottomWidth: 1, borderColor: t.rule, paddingTop: insets.top + 6,
+      <View style={{ backgroundColor: t.chatHeader, paddingTop: insets.top + 6,
         paddingBottom: 10, paddingHorizontal: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/sohbet'))} hitSlop={8}
-          accessibilityLabel="Geri" style={{ width: 36, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-          <BackIcon color={t.ink} />
+          accessibilityRole="button" accessibilityLabel="Geri" style={{ width: 44, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <BackIcon color={t.chatHeaderInk} />
         </Pressable>
         <Pressable onPress={openInfo} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <View>
@@ -121,22 +124,28 @@ export default function ChatScreen() {
               {owner ? <HandIcon color={accent} size={22} /> : <LensIcon color={accent} size={22} />}
             </View>
             <View style={{ position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6,
-              backgroundColor: m.other_online ? t.found : t.rule, borderWidth: 2, borderColor: t.card }} />
+              backgroundColor: m.other_online ? t.found : t.rule, borderWidth: 2, borderColor: t.chatHeader }} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontFamily: fonts.semi, fontSize: 16.5, color: t.ink }}>{otherLabel}</Text>
-            <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12.5, color: m.other_online ? t.foundInk : t.soft }}>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.semi, fontSize: 16.5, color: t.chatHeaderInk }}>{otherLabel}</Text>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12.5, color: t.chatHeaderSoft }}>
               {m.other_online ? 'çevrimiçi' : 'çevrimdışı'}
             </Text>
           </View>
         </Pressable>
         <Pressable onPress={openInfo} accessibilityLabel="Eşleşme bilgisi" style={({ pressed }) => ({
-          maxWidth: 130, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 32, borderRadius: 16,
-          backgroundColor: t.bg, borderWidth: 1, borderColor: t.rule, opacity: pressed ? 0.7 : 1,
+          maxWidth: 118, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 32, borderRadius: 16,
+          backgroundColor: t.chatHeader, borderWidth: 1, borderColor: t.chatHeaderSoft, opacity: pressed ? 0.7 : 1,
         })}>
           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: accent }} />
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.semi, fontSize: 12, color: t.ink }}>{m.other.title}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.semi, fontSize: 12, color: t.chatHeaderInk }}>{m.other.title}</Text>
         </Pressable>
+        {(m.status === 'chatting' || m.status === 'approved') && !m.reported ? (
+          <Pressable onPress={() => setReporting(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Şikayet et"
+            style={{ width: 32, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 20, lineHeight: 22, color: t.chatHeaderInk }}>⋮</Text>
+          </Pressable>
+        ) : null}
       </View>
       {!connected ? (
         <Text style={{ textAlign: 'center', fontFamily: fonts.medium, fontSize: 12, color: t.soft, paddingVertical: 4, backgroundColor: t.card }}>
@@ -149,6 +158,20 @@ export default function ChatScreen() {
         contentContainerStyle={{ padding: space.md, paddingBottom: space.lg, gap: 4, maxWidth: 640, width: '100%', alignSelf: 'center' }}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
         <Intro owner={owner} title={m.other.title} category={CATEGORIES[m.other.category] ?? ''} status={m.status} mine={m.my_ok} />
+
+        {m.status === 'approved' && m.delivery_plan ? (
+          <Pressable onPress={openInfo} accessibilityRole="button" accessibilityLabel="Teslim planını görüntüle ve yanıtla"
+            style={{ backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.rule, padding: 14, gap: 5, marginTop: space.sm }}>
+            <Text style={{ fontFamily: fonts.semi, fontSize: 14, color: t.ink }}>Teslim planı · {m.delivery_plan.status === 'confirmed' ? 'Onaylandı' : m.delivery_plan.status === 'reschedule_requested' ? 'Yeni saat önerildi' : 'Yanıt bekliyor'}</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13, color: t.soft }}>Planı görüntülemek veya yanıtlamak için dokun.</Text>
+          </Pressable>
+        ) : m.status === 'approved' ? (
+          <Pressable onPress={openInfo} accessibilityRole="button" accessibilityLabel="Teslim planı oluştur"
+            style={{ backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.rule, padding: 14, gap: 5, marginTop: space.sm }}>
+            <Text style={{ fontFamily: fonts.semi, fontSize: 14, color: t.ink }}>Teslim planı oluştur</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13, color: t.soft }}>Yer ve zamanı birlikte belirleyin.</Text>
+          </Pressable>
+        ) : null}
 
         {/* Bulan kişi doğrulama için sahibin gizli bilgisini görür; sahibin kendisi görmez. */}
         {!owner && m.other.secret_details ? (
@@ -196,6 +219,13 @@ export default function ChatScreen() {
           </View>
         ) : null}
         {m.status === 'rejected' ? <SystemNote>Bu sohbet kapatıldı. İlanın aramaya devam ediyor.</SystemNote> : null}
+        {m.reported ? <SystemNote>Şikayetin yönetime iletildi.</SystemNote> : null}
+        {m.status === 'returned' && m.can_message ? (
+          <Pressable onPress={() => setDraft('Teşekkür ederim, eşyayı teslim ettiğin için.')} accessibilityRole="button"
+            style={{ alignSelf: 'center', marginTop: space.md, paddingHorizontal: 14, minHeight: 40, borderRadius: 20, borderWidth: 1, borderColor: t.rule, justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: t.ink }}>İstersen teşekkür mesajı yaz</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       {/* Alt bölüm: durum çubuğu, hazır cevaplar, yazma kutusu */}
@@ -203,14 +233,13 @@ export default function ChatScreen() {
         {m.status === 'chatting' ? <ConfirmDock m={m} busy={busy}
           onConfirm={() => act(() => api.approve(matchId))}
           onReject={() => confirmAction('Sohbeti kapat', 'Bu eşleşme kapanacak, ilanın aramaya devam eder.', 'Kapat', () => act(() => api.reject(matchId)))} /> : null}
-        {m.status === 'approved' ? (
-          <DockBar text={owner ? 'Eşyanı aldın mı?' : 'Eşyayı teslim ettin mi?'}>
-            <Pill title={owner ? 'Teslim aldım' : 'Teslim ettim'} color={t.found} disabled={busy} onPress={() => act(() => api.returned(matchId))} />
-          </DockBar>
+        {m.status === 'approved' && owner && m.handover_code ? <OwnerCode code={m.handover_code} /> : null}
+        {m.status === 'approved' && !owner ? (
+          <FinderCodeEntry busy={busy} onSubmit={(code) => act(() => api.returned(matchId, code))} />
         ) : null}
 
         {m.can_message && messages.length === 0 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: space.md, paddingTop: space.sm }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, maxHeight: 56 }} contentContainerStyle={{ gap: 6, paddingHorizontal: space.md, paddingVertical: space.sm }}>
             {QUICK[m.role].map((q) => (
               <Pressable key={q} onPress={() => send(q)} style={({ pressed }) => ({
                 paddingHorizontal: 12, height: 32, borderRadius: 16, borderWidth: 1, borderColor: t.rule, backgroundColor: t.bg,
@@ -219,12 +248,12 @@ export default function ChatScreen() {
                 <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: t.ink }}>{q}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         ) : null}
 
         {m.can_message ? (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.sm, paddingTop: space.sm }}>
-            <TextInput value={draft} onChangeText={setDraft} placeholder="Mesaj yaz…" placeholderTextColor={t.placeholder}
+            <TextInput accessibilityLabel="Mesaj" value={draft} onChangeText={setDraft} placeholder="Mesaj yaz…" placeholderTextColor={t.placeholder}
               multiline numberOfLines={1} maxLength={1000}
               onKeyPress={(e: any) => {
                 // Web'de Enter gönderir, Shift+Enter alt satır.
@@ -233,10 +262,10 @@ export default function ChatScreen() {
                   send();
                 }
               }}
-              style={{ flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: t.bg, borderRadius: 22, borderWidth: 1, borderColor: t.rule,
+              style={{ flex: 1, minHeight: 48, maxHeight: 120, backgroundColor: t.bg, borderRadius: 22, borderWidth: 1, borderColor: t.rule,
                 paddingHorizontal: space.lg, paddingTop: 11, paddingBottom: 11, fontFamily: fonts.body, fontSize: 15.5, color: t.ink }} />
-            <Pressable onPress={() => send()} disabled={!draft.trim()} accessibilityLabel="Gönder" style={({ pressed }) => ({
-              width: 44, height: 44, borderRadius: 22, backgroundColor: draft.trim() ? t.found : t.rule,
+            <Pressable onPress={() => send()} disabled={!draft.trim()} accessibilityRole="button" accessibilityState={{ disabled: !draft.trim() }} accessibilityLabel="Gönder" style={({ pressed }) => ({
+              width: 48, height: 48, borderRadius: 24, backgroundColor: draft.trim() ? t.found : t.rule,
               alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1,
             })}>
               <Text style={{ color: '#FFFFFF', fontSize: 18, marginLeft: 3 }}>➤</Text>
@@ -244,6 +273,19 @@ export default function ChatScreen() {
           </View>
         ) : null}
       </View>
+      <ReportSheet visible={reporting} busy={busy} onClose={() => setReporting(false)}
+        onSubmit={async (data) => {
+          setBusy(true);
+          try {
+            setM(await api.report(matchId, data));
+            setReporting(false);
+            notify('Şikayetin iletildi', data.block ? 'Sohbet kapatıldı, ilanın aramaya devam ediyor.' : 'Yönetim inceleyecek.');
+          } catch (e: any) {
+            notify('Gönderilemedi', e.message);
+          } finally {
+            setBusy(false);
+          }
+        }} />
     </KeyboardAvoidingView>
   );
 }
@@ -262,7 +304,7 @@ function ConfirmDock({ m, busy, onConfirm, onReject }: { m: Match; busy: boolean
   const otherName = owner ? 'Bulan kişi' : 'Eşya sahibi';
   return (
     <View style={{ paddingHorizontal: space.md, paddingTop: 10, gap: 8 }}>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <Tick ok={m.my_ok} label={m.my_ok ? 'Onayladın' : 'Senin onayın bekleniyor'} />
         <Tick ok={m.other_ok} label={`${otherName} ${m.other_ok ? 'onayladı' : 'bekleniyor'}`} />
       </View>
@@ -299,30 +341,22 @@ function Intro({ owner, title, category, status, mine }: { owner: boolean; title
   const { t } = useTheme();
   const step = status === 'chatting' && mine ? 1 : STEP_OF[status] ?? 0;
   return (
-    <View style={{ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.rule, padding: space.lg, gap: 12, alignItems: 'center' }}>
-      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: owner ? t.foundSoft : t.lostSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 26 }}>{owner ? '🔎' : '🙌'}</Text>
-      </View>
-      <View style={{ gap: 4, alignItems: 'center' }}>
-        <Text style={{ fontFamily: fonts.semi, fontSize: 17, color: t.ink, textAlign: 'center' }}>
-          {owner ? 'Eşyan bulunmuş olabilir!' : 'Sahibi bulunmuş olabilir!'}
-        </Text>
-        <Text style={{ fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: t.soft, textAlign: 'center' }}>
-          Sistem seni <Text style={{ fontFamily: fonts.semi, color: t.ink }}>{title}</Text>{category ? ` (${category.toLocaleLowerCase('tr')})` : ''} ilanıyla eşleştirdi.
-          {' '}Kimlikleriniz teslim onayına kadar gizli.
-        </Text>
-      </View>
-      {/* Üç adım */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {STEPS.map((s, i) => (
-          <Fragment key={s}>
-            {i ? <View style={{ width: 14, height: 1.5, backgroundColor: i <= step ? t.found : t.rule }} /> : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 26, borderRadius: 13,
-              backgroundColor: i <= step ? t.foundSoft : t.bg }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: i <= step ? t.foundInk : t.soft }}>{i < step ? '✓' : i + 1}</Text>
-              <Text style={{ fontFamily: fonts.semi, fontSize: 12, color: i <= step ? t.foundInk : t.soft }}>{s}</Text>
-            </View>
-          </Fragment>
+    <View style={{ backgroundColor: t.card, borderRadius: 12, padding: 12, gap: 6, marginBottom: space.sm }}>
+      <Text numberOfLines={1} style={{ fontFamily: fonts.semi, fontSize: 14, color: t.ink }}>
+        {title}{category ? ` · ${category}` : ''}
+      </Text>
+      <Text style={{ fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: t.soft }}>
+        {status === 'returned' ? 'Eşya sahibine ulaştı. Yardımlaştığınız için teşekkürler.'
+          : status === 'approved' ? 'İkiniz de onayladınız. Teslim yerini ve saatini belirleyebilirsiniz.'
+          : status === 'rejected' ? 'Bu eşleşme kapatıldı.'
+          : owner ? 'Eşyan olabilir. Ayrıntıları konuşarak doğrula; iletişim bilgilerin çift onaya kadar gizli.'
+          : 'Sahibi olabilir. Ayırt edici ayrıntıları sor; iletişim bilgilerin çift onaya kadar gizli.'}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {STEPS.map((label, i) => (
+          <Text key={label} style={{ fontFamily: i <= step ? fonts.semi : fonts.body, fontSize: 11.5, color: i <= step ? t.foundInk : t.soft }}>
+            {i < step ? '✓' : i + 1} {label}
+          </Text>
         ))}
       </View>
     </View>
@@ -343,8 +377,8 @@ function Bubble({ mine, body, time, read, tail }: { mine: boolean; body: string;
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginTop: tail ? 6 : 0 }}>
       <View style={{
-        maxWidth: '80%', backgroundColor: mine ? t.mine : t.card, borderRadius: 18,
-        borderTopRightRadius: mine && tail ? 4 : 18, borderTopLeftRadius: !mine && tail ? 4 : 18,
+        maxWidth: '84%', backgroundColor: mine ? t.mine : t.card, borderRadius: 10,
+        borderTopRightRadius: mine && tail ? 3 : 10, borderTopLeftRadius: !mine && tail ? 3 : 10,
         paddingHorizontal: 13, paddingTop: 8, paddingBottom: 6,
         shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 2, shadowOffset: { width: 0, height: 1 },
       }}>
@@ -367,23 +401,13 @@ function SystemNote({ children }: { children: string }) {
   );
 }
 
-/** Yazma kutusunun üstünde sabit duran durum/aksiyon satırı. */
-function DockBar({ text, children }: { text: string; children?: ReactNode }) {
-  const { t } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingTop: 10, paddingBottom: 2 }}>
-      <Text style={{ flex: 1, fontFamily: children ? fonts.semi : fonts.body, fontSize: 13.5, color: children ? t.ink : t.soft }}>{text}</Text>
-      {children}
-    </View>
-  );
-}
 
 function Pill({ title, onPress, ghost, disabled, color }: {
   title: string; onPress: () => void; ghost?: boolean; disabled?: boolean; color: string;
 }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => ({
-      height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: 'center',
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => ({
+      minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center',
       backgroundColor: ghost ? 'transparent' : color, borderWidth: 1.5, borderColor: color,
       opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
     })}>

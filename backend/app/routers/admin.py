@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..db import get_db
-from ..models import Item, Match, Message, User
-from ..schemas import AdminItem, AdminMatch, AdminMessage, AdminStats, AdminUser
+from datetime import datetime, timezone
+
+from ..models import Item, Match, Message, Report, User
+from ..schemas import AdminItem, AdminMatch, AdminMessage, AdminReport, AdminStats, AdminUser, SuspendIn
 from ..security import current_admin
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(current_admin)])
@@ -27,6 +29,7 @@ def _match(m: Match, db: Session) -> AdminMatch:
     return AdminMatch(
         id=m.id, status=m.status, score=m.score, percent=round(m.score * 100),
         auto=m.score >= settings.auto_match_score, owner_ok=m.owner_ok, finder_ok=m.finder_ok, parts=m.breakdown.get("parts", {}),
+        visual_meta=m.breakdown.get("visual_meta"),
         reasons=m.breakdown.get("reasons", []), lost=_item(m.lost_item), found=_item(m.found_item),
         message_count=db.scalar(select(func.count()).select_from(Message).where(Message.match_id == m.id)),
         created_at=m.created_at, last_message_at=last,
@@ -44,6 +47,7 @@ def stats(db: Session = Depends(get_db)):
         items_total=count(select(Item.id)),
         matches=by_status, messages=count(select(Message.id)),
         auto_match_percent=round(settings.auto_match_score * 100),
+        reports_open=count(select(Report.id).where(Report.status == "open")),
     )
 
 
@@ -53,8 +57,11 @@ def users(db: Session = Depends(get_db)):
     out = []
     for u in rows:
         kinds = dict(db.execute(select(Item.kind, func.count()).where(Item.owner_id == u.id).group_by(Item.kind)).all())
+        reports = db.scalar(select(func.count()).select_from(Report).where(
+            Report.reported_id == u.id, Report.status == "open"))
         out.append(AdminUser(id=u.id, email=u.email, full_name=u.full_name, phone=u.phone, created_at=u.created_at,
-                             lost=kinds.get("lost", 0), found=kinds.get("found", 0)))
+                             lost=kinds.get("lost", 0), found=kinds.get("found", 0),
+                             suspended=u.suspended, reports=reports))
     return out
 
 
@@ -93,3 +100,40 @@ def messages(match_id: int, db: Session = Depends(get_db)):
     return [AdminMessage(id=r.id, sender_name=users[r.sender_id].full_name,
                          sender_role="owner" if r.sender_id == owner_id else "finder",
                          body=r.body, created_at=r.created_at, read=r.read_at is not None) for r in rows]
+
+
+def _report(r: Report) -> AdminReport:
+    return AdminReport(
+        id=r.id, match_id=r.match_id, match_title=f"{r.match.lost_item.title} ↔ {r.match.found_item.title}",
+        reporter_id=r.reporter_id, reporter_name=r.reporter.full_name,
+        reported_id=r.reported_id, reported_name=r.reported.full_name, reported_suspended=r.reported.suspended,
+        reason=r.reason, note=r.note, blocked=r.blocked, status=r.status, created_at=r.created_at,
+    )
+
+
+@router.get("/reports", response_model=list[AdminReport])
+def reports(db: Session = Depends(get_db)):
+    """Şikayetler: açıklar üstte, en yeni önce."""
+    rows = db.scalars(select(Report).order_by((Report.status == "resolved"), Report.created_at.desc())).all()
+    return [_report(r) for r in rows]
+
+
+@router.post("/reports/{report_id}/resolve", response_model=AdminReport)
+def resolve_report(report_id: int, db: Session = Depends(get_db)):
+    r = db.get(Report, report_id)
+    if r is None:
+        raise HTTPException(404, "Şikayet bulunamadı")
+    r.status, r.resolved_at = "resolved", datetime.now(timezone.utc)
+    db.commit()
+    return _report(r)
+
+
+@router.post("/users/{user_id}/suspend", response_model=AdminUser)
+def suspend_user(user_id: int, body: SuspendIn, db: Session = Depends(get_db)):
+    """Askıya alınan hesap giriş yapamaz ve mevcut oturumu da 403 alır."""
+    u = db.get(User, user_id)
+    if u is None or u.is_admin:
+        raise HTTPException(404, "Kullanıcı bulunamadı")
+    u.suspended = body.suspended
+    db.commit()
+    return next(x for x in users(db) if x.id == user_id)

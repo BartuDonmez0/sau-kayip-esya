@@ -8,3 +8,5 @@ node_modules/
 mobile/.env
 .DS_Store
 .claude/
+.serena/
+sunum/

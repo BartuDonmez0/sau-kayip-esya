@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .journey import router as journey_router
 from .config import settings
 from .db import init_db
 from .realtime import hub
@@ -20,7 +21,10 @@ async def lifespan(_app: FastAPI):
     if settings.seed_demo:
         from .seed import seed_if_empty
         seed_if_empty(_app)
+    from . import maintenance
+    task = asyncio.create_task(maintenance.loop())
     yield
+    task.cancel()
 
 
 app = FastAPI(title="SAÜ Kayıp Eşya", lifespan=lifespan)
@@ -30,6 +34,7 @@ app.include_router(auth.router)
 app.include_router(items.router)
 app.include_router(matches.router)
 app.include_router(admin.router)
+app.include_router(journey_router)
 
 
 @app.get("/health")

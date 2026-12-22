@@ -24,6 +24,11 @@ export default function AdminUsers() {
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text numberOfLines={1} style={st.title}>{u.full_name}</Text>
             <Text numberOfLines={1} style={st.muted}>{u.email}</Text>
+            {u.suspended || u.reports ? (
+              <Text style={{ fontFamily: fonts.semi, fontSize: 12, color: t.danger }}>
+                {[u.suspended ? 'Askıda' : null, u.reports ? `${u.reports} şikayet` : null].filter(Boolean).join(' · ')}
+              </Text>
+            ) : null}
           </View>
           <View style={{ alignItems: 'flex-end', gap: 2 }}>
             <Text style={{ fontFamily: fonts.semi, fontSize: 13, color: t.lostInk }}>{u.lost} kayıp</Text>

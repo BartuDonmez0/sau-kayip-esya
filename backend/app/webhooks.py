@@ -20,7 +20,7 @@ from .config import settings
 
 log = logging.getLogger(__name__)
 
-EVENTS = {"match.created", "match.confirmed", "chat.rejected", "match.approved", "match.returned", "message.created"}
+EVENTS = {"report.created", "match.created", "match.confirmed", "chat.rejected", "match.approved", "match.returned", "message.created", "delivery.proposed", "delivery.confirmed", "delivery.reschedule_requested"}
 
 
 def sign(body: bytes) -> str:

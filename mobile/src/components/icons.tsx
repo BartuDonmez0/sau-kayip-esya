@@ -47,6 +47,14 @@ export const ChatIcon = ({ size = 24, color }: P) => (
   </Svg>
 );
 
+/** Şikayet: bayrak. */
+export const FlagIcon = ({ size = 24, color }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Line x1={5} y1={3} x2={5} y2={21} {...stroke(color)} />
+    <Path d="M5 4h12l-2.5 4L17 12H5" {...stroke(color)} />
+  </Svg>
+);
+
 /** Yönetici paneli: üç çubuklu grafik. */
 export const ChartIcon = ({ size = 24, color }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24">

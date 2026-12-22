@@ -3,32 +3,37 @@ import * as SystemUI from 'expo-system-ui';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-/** Açık tema: krem zemin, beyaz kart, ince çizgi. Kayıp turuncu-kırmızı, bulunan yeşil, lacivert marka. */
+/** Sıcak yüzeyler ve WhatsApp tarzı yeşil sohbet vurguları. */
 const light = {
   bg: '#F5F1E8',
   card: '#FFFDF8',
   ink: '#15130F',
-  soft: '#57514A', // zemin üstünde ~7:1 kontrast
+  soft: '#57514A',
   rule: '#D3CAB6',
-  placeholder: '#A39C8E',
-  lost: '#D8431A',
-  lostInk: '#B8380F',
-  lostSoft: '#F9DFD2',
-  found: '#167049',
-  foundInk: '#167049',
-  foundSoft: '#D9ECDF',
+  placeholder: '#726B60',
+  lost: '#C44525',
+  lostInk: '#A8381D',
+  lostSoft: '#FFF0E9',
+  found: '#1B7250',
+  foundInk: '#176444',
+  foundSoft: '#E8F4ED',
   amber: '#9A6A12',
   danger: '#A61B1B',
   yellow: '#F4B400',
-  accent: '#12306B', // aktif sekme, seçili filtre, bağlantı
+  accent: '#167049', // aktif sekme, seçili filtre, bağlantı
+  accentSoft: '#D9ECDF',
   onAccent: '#FFFFFF',
+  onSolid: '#FFFFFF',
   seal: '#0E1A2F', // gizli bilgi kutusu
   sealRule: '#4A5878',
   onSeal: '#F3F1EA',
   tabBg: '#F5F1E8',
-  chatBg: '#EDE6D6', // sohbet zemini: kâğıttan bir ton koyu, balonlar öne çıkar
-  mine: '#D7EEDD', // kendi mesaj balonun
-  ticketBorder: '#15130F',
+  chatHeader: '#075E54',
+  chatHeaderInk: '#FFFFFF',
+  chatHeaderSoft: '#D4E8E1',
+  chatBg: '#EDE6D6', // balonları ayıran sakin sohbet zemini
+  mine: '#D9FDD3', // kendi mesaj balonun
+  ticketBorder: '#D3CAB6',
   trackOff: '#CBD1DD',
   backdrop: '#1E1B16', // web'de telefon çerçevesinin dışı
 };
@@ -36,29 +41,34 @@ const light = {
 export type Palette = typeof light;
 
 const dark: Palette = {
-  bg: '#0C1424',
-  card: '#131D33',
-  ink: '#EEF0F4',
-  soft: '#9AA6BD',
-  rule: '#26324D',
-  placeholder: '#5E6B85',
-  lost: '#E8643A',
+  bg: '#111B21',
+  card: '#202C33',
+  ink: '#E9EDEF',
+  soft: '#AEBAC1',
+  rule: '#34434B',
+  placeholder: '#A1AEC2',
+  lost: '#B94726',
   lostInk: '#F08A66',
   lostSoft: '#3A2220',
-  found: '#2FA56F',
+  found: '#227B55',
   foundInk: '#4CC38A',
   foundSoft: '#17332A',
   amber: '#E0A93B',
   danger: '#FF8A8A',
   yellow: '#F4B400',
-  accent: '#F4B400',
-  onAccent: '#15130F',
+  accent: '#8BD5B0',
+  accentSoft: '#173B30',
+  onAccent: '#112B20',
+  onSolid: '#FFFFFF',
   seal: '#1B2A4A',
   sealRule: '#4A5878',
   onSeal: '#F3F1EA',
-  tabBg: '#0F1A31',
-  chatBg: '#0A1120',
-  mine: '#1D4434',
+  tabBg: '#202C33',
+  chatHeader: '#202C33',
+  chatHeaderInk: '#E9EDEF',
+  chatHeaderSoft: '#AEBAC1',
+  chatBg: '#0B141A',
+  mine: '#005C4B',
   ticketBorder: '#EEF0F4',
   trackOff: '#2A3A5E',
   backdrop: '#05080F',

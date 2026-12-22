@@ -8,15 +8,14 @@ Denenmedi: gerçek telefonda Expo Go, DeepSeek anahtarıyla gerçek analiz, ger�
 ## Öncelikli
 1. **Gerçek telefonda deneme** (Expo Go): kamera, konum izni, fotoğraf yükleme, güvenli alanlar.
 2. **DeepSeek anahtarı** ile birkaç gerçek fotoğrafta öneri kalitesi; gerekirse `ai.SYSTEM_PROMPT` ayarı.
-3. **Push bildirimi**: uygulama kapalıyken yeni mesaj/istek için Expo Notifications. Açıkken canlı kanal + üst bildirim bandı var.
+3. **Push bildirimi**: kod hazır (Expo push + web bildirimi). Uygulama kapalıyken telefonda denemek için EAS projesi ve geliştirme derlemesi gerekiyor.
 4. **Migration**: Alembic. Şu an `create_all`; sütun eklemek elle `ALTER TABLE` ister.
 
 ## Sonra
-- Eski ilanları periyodik yeniden eşleştirme (yeni bulunan eşya eski kayıpla zaten eşleşiyor; tersi de. Ama ağırlık değişince eskiler yeniden puanlanmıyor).
 - Fotoğrafta kişisel bilgiyi bulanıklaştırma (onaydan sonra bile kart numarası görünmesin).
 - E-posta doğrulama (şu an alan adı kontrolü var, sahiplik doğrulaması yok).
 - Kampüs haritasından yer seçimi; `LOCATIONS` listesi gerçek bina adlarıyla güncellenmeli.
-- Yönetici/güvenlik birimi paneli: teslim edilmeyen eşyalar, kötüye kullanım raporları.
+- Yönetici paneli: teslim edilmeyen eşyalar raporu (şikayet ve askıya alma eklendi).
 - Giriş hız sınırı bellek içi; çok süreçli/çok sunuculu kurulumda Redis'e taşınmalı.
 - Webhook teslimatı için yeniden deneme ve teslim kaydı.
 - EAS ile iOS/Android derlemesi (`npx eas-cli@latest build`).
